@@ -6,6 +6,10 @@ import {
     getSeveralRandomInts,
     numberOfDigits,
     round,
+    clamp,
+    lerp,
+    inverseLerp,
+    mapRange,
 } from "./number.js";
 
 afterEach(() => {
@@ -252,5 +256,80 @@ describe("range", () => {
     test("Should return an empty list if 'start' is higher than 'end'.", () => {
         const result = range(10, 5);
         expect(result.length).toBe(0);
+    });
+});
+
+describe("clamp", () => {
+    test("Keeps the value within the range (inclusive).", () => {
+        expect(clamp(5, 0, 10)).toBe(5);
+        expect(clamp(-5, 0, 10)).toBe(0);
+        expect(clamp(15, 0, 10)).toBe(10);
+        expect(clamp(0, 0, 10)).toBe(0);
+        expect(clamp(10, 0, 10)).toBe(10);
+        expect(clamp(-Infinity, -1, 1)).toBe(-1);
+    });
+
+    test("When 'min' is higher than 'max', it's set to 'max'.", () => {
+        expect(clamp(5, 10, 0)).toBe(0);
+        expect(clamp(-5, 10, 0)).toBe(0);
+    });
+
+    test("A NaN value stays NaN.", () => {
+        expect(clamp(NaN, 0, 10)).toBeNaN();
+    });
+});
+
+describe("lerp", () => {
+    test("The value at 't' of the way between the two.", () => {
+        expect(lerp(0, 10, 0)).toBe(0);
+        expect(lerp(0, 10, 0.5)).toBe(5);
+        expect(lerp(0, 10, 1)).toBe(10);
+        expect(lerp(10, 0, 0.25)).toBe(7.5);
+        expect(lerp(-10, 10, 0.5)).toBe(0);
+    });
+
+    test("Goes past them outside of 0 to 1.", () => {
+        expect(lerp(0, 10, 1.5)).toBe(15);
+        expect(lerp(0, 10, -0.5)).toBe(-5);
+    });
+
+    test("Is exactly the 'start' and the 'end' at 0 and 1 (where 'start + (end - start) * t' misses the 'end' when the difference gets rounded).", () => {
+        expect(lerp(-1e16, 1, 1)).toBe(1);
+        expect(lerp(-1e16, 1, 0)).toBe(-1e16);
+        expect(lerp(0.1, 0.7, 1)).toBe(0.7);
+    });
+});
+
+describe("inverseLerp", () => {
+    test("Where the value is between the two.", () => {
+        expect(inverseLerp(0, 10, 5)).toBe(0.5);
+        expect(inverseLerp(10, 20, 10)).toBe(0);
+        expect(inverseLerp(10, 20, 20)).toBe(1);
+        expect(inverseLerp(10, 0, 7.5)).toBe(0.25);
+        expect(inverseLerp(0, 10, 15)).toBe(1.5);
+    });
+
+    test("Is 0 when the 'start' and 'end' are the same (instead of dividing by 0).", () => {
+        expect(inverseLerp(5, 5, 5)).toBe(0);
+        expect(inverseLerp(5, 5, 10)).toBe(0);
+    });
+
+    test("Is the opposite of 'lerp'.", () => {
+        [0, 0.2, 0.5, 1, 1.3].forEach((t) => {
+            expect(inverseLerp(3, 11, lerp(3, 11, t))).toBeCloseTo(t, 12);
+        });
+    });
+});
+
+describe("mapRange", () => {
+    test("Maps the value from one range to the other.", () => {
+        expect(mapRange(5, 0, 10, 0, 100)).toBe(50);
+        expect(mapRange(0, -1, 1, 0, 255)).toBe(127.5);
+        expect(mapRange(25, 0, 100, 1, 0)).toBe(0.75);
+        expect(mapRange(15, 0, 10, 0, 100)).toBe(150);
+    });
+
+    test("Is the start of the other range when the first one is empty.", () => {
+        expect(mapRange(3, 2, 2, 10, 20)).toBe(10);
     });
 });

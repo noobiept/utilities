@@ -13,6 +13,8 @@
 - `EventDispatcher` takes an event map, with the data that each event sends to its listeners (`EventDispatcher<{ hit: { damage: number }; destroyed: void }>`), so the listeners' data and `dispatchEvent()` are typed. A union of the event types still works, with data that isn't typed.
 - `EventDispatcher.addEventListener()` has the `once` and `signal` options.
 - `getObject` takes a `fallback`, returned (instead of `null`) when there's nothing saved, or it can't be read.
+- `clamp`, `lerp`, `inverseLerp`, and `mapRange`.
+- `circleBoxCollision`.
 - The documentation is a website now (on GitHub Pages), with a playground where the components can be tried out.
 - `sleep`, `retry`, and `pollUntil` can be canceled with an `AbortSignal` (the `signal` option): they reject with its reason right away (an `AbortError` by default), without waiting for a delay or an attempt/check that is still running.
 - `withTimeout` also takes a function, which gets an `AbortSignal` that aborts when the time runs out (with the `TimeoutError` as the reason), so the work can be canceled as well (`withTimeout((signal) => fetch(url, { signal }), 5000)`). Its third argument can now be options (`{ message, signal }`), a string is still the message.

@@ -13,22 +13,22 @@ It's compiled to ES2022, and works in the browsers from 2022 on (Chrome/Edge 98,
 
 # What's included
 
-| Category                | Functions / classes                                                                                 |
-| ----------------------- | --------------------------------------------------------------------------------------------------- |
-| **Async**               | `sleep` · `retry` · `debounce` · `throttle` · `withTimeout` · `pollUntil` · `deferred`              |
-| **Random**              | `pickOne` · `pickN` · `weightedPick` · `seededRandom`                                               |
-| **Array**               | `shuffle`                                                                                           |
-| **String**              | `slugify` · `truncate` · `template` · `capitalize` · `escapeHtml` · `escapeRegExp` · `randomString` |
-| **Type guards**         | `isString` · `isNumber` · `isInteger` · `isBoolean` · `isArray` · `isFunction`                      |
-| **Number**              | `getRandomInt` · `getRandomFloat` · `getSeveralRandomInts` · `range` · `round` · `numberOfDigits`   |
-| **Trigonometry**        | `calculateAngle` · `calculateDistance` · `toRadians` · `toDegrees`                                  |
-| **Collision detection** | `boxBoxCollision` · `circleCircleCollision` · `circlePointCollision` · `pointBoxCollision`          |
-| **Object**              | `deepClone`                                                                                         |
-| **Time**                | `timeToString` · `Timer` · `Timeout`                                                                |
-| **Dialog**              | `Dialog`                                                                                            |
-| **Preload**             | `Preload`                                                                                           |
-| **Storage**             | `saveObject` · `getObject`                                                                          |
-| **Events**              | `EventDispatcher`                                                                                   |
+| Category                | Functions / classes                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Async**               | `sleep` · `retry` · `debounce` · `throttle` · `withTimeout` · `pollUntil` · `deferred`                                                            |
+| **Random**              | `pickOne` · `pickN` · `weightedPick` · `seededRandom`                                                                                             |
+| **Array**               | `shuffle`                                                                                                                                         |
+| **String**              | `slugify` · `truncate` · `template` · `capitalize` · `escapeHtml` · `escapeRegExp` · `randomString`                                               |
+| **Type guards**         | `isString` · `isNumber` · `isInteger` · `isBoolean` · `isArray` · `isFunction`                                                                    |
+| **Number**              | `getRandomInt` · `getRandomFloat` · `getSeveralRandomInts` · `range` · `round` · `numberOfDigits` · `clamp` · `lerp` · `inverseLerp` · `mapRange` |
+| **Trigonometry**        | `calculateAngle` · `calculateDistance` · `toRadians` · `toDegrees`                                                                                |
+| **Collision detection** | `boxBoxCollision` · `circleCircleCollision` · `circlePointCollision` · `pointBoxCollision` · `circleBoxCollision`                                 |
+| **Object**              | `deepClone`                                                                                                                                       |
+| **Time**                | `timeToString` · `Timer` · `Timeout`                                                                                                              |
+| **Dialog**              | `Dialog`                                                                                                                                          |
+| **Preload**             | `Preload`                                                                                                                                         |
+| **Storage**             | `saveObject` · `getObject`                                                                                                                        |
+| **Events**              | `EventDispatcher`                                                                                                                                 |
 
 See the [full documentation](https://noobiept.github.io/utilities/) for every function and its signature, and try out the components in the [playground](https://noobiept.github.io/utilities/playground/).
 

@@ -1,6 +1,7 @@
 import { describe, test, expect } from "vitest";
 import {
     boxBoxCollision,
+    circleBoxCollision,
     circleCircleCollision,
     circlePointCollision,
     pointBoxCollision,
@@ -71,5 +72,30 @@ describe("pointBoxCollision", () => {
         // point inside the box
         result = pointBoxCollision(2, 5, 0, 0, 10, 10);
         expect(result).toBe(true);
+    });
+});
+
+describe("circleBoxCollision", () => {
+    // a box from (10, 10) to (30, 20)
+    const box = [10, 10, 20, 10] as const;
+
+    test("No collision.", () => {
+        expect(circleBoxCollision(0, 0, 5, ...box)).toBe(false);
+        expect(circleBoxCollision(20, 30, 5, ...box)).toBe(false);
+
+        // close to a corner, within the box's bounds in each direction but not in the circle
+        expect(circleBoxCollision(6, 6, 5, ...box)).toBe(false);
+    });
+
+    test("Touching a side or a corner counts as a collision.", () => {
+        expect(circleBoxCollision(5, 15, 5, ...box)).toBe(true);
+        expect(circleBoxCollision(20, 25, 5, ...box)).toBe(true);
+        expect(circleBoxCollision(33, 24, 5, ...box)).toBe(true); // the corner (30, 20) is 5 away
+    });
+
+    test("Overlapping, with the center inside the box, or the box inside the circle.", () => {
+        expect(circleBoxCollision(8, 15, 5, ...box)).toBe(true);
+        expect(circleBoxCollision(20, 15, 1, ...box)).toBe(true);
+        expect(circleBoxCollision(20, 15, 100, ...box)).toBe(true);
     });
 });

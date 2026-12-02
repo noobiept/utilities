@@ -117,3 +117,50 @@ export function range(start: number, end: number) {
 
     return list;
 }
+
+/**
+ * Limits the value to the range between `min` and `max` (inclusive).
+ * If `min` is higher than `max`, then `min` is set to the same value as `max` (like in `getRandomFloat`).
+ */
+export function clamp(value: number, min: number, max: number) {
+    if (min > max) {
+        min = max;
+    }
+
+    return Math.min(Math.max(value, min), max);
+}
+
+/**
+ * Linear interpolation: the value at `t` of the way from `start` to `end` (`0` is `start`, `1` is `end`, and `0.5` halfway between them).
+ * A `t` outside of the 0 to 1 range goes past them, use `clamp` to keep it within.
+ */
+export function lerp(start: number, end: number, t: number) {
+    // exactly 'start' and 'end' at 0 and 1 ('start + (end - start) * t' can miss the 'end', when the difference between them gets rounded)
+    return (1 - t) * start + t * end;
+}
+
+/**
+ * Where the value is between `start` and `end` (`0` at `start`, `1` at `end`), the opposite of `lerp`.
+ * Returns `0` when `start` and `end` are the same.
+ */
+export function inverseLerp(start: number, end: number, value: number) {
+    if (start === end) {
+        return 0;
+    }
+
+    return (value - start) / (end - start);
+}
+
+/**
+ * Maps the value from one range to another (`mapRange(5, 0, 10, 0, 100)` is `50`).
+ * A value outside of the first range is mapped past the second one, use `clamp` to keep it within.
+ */
+export function mapRange(
+    value: number,
+    fromStart: number,
+    fromEnd: number,
+    toStart: number,
+    toEnd: number
+) {
+    return lerp(toStart, toEnd, inverseLerp(fromStart, fromEnd, value));
+}

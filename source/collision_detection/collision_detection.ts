@@ -1,3 +1,5 @@
+import { clamp } from "../number/number.js";
+
 /**
  * Detects collision between 2 boxes.
  */
@@ -87,4 +89,29 @@ export function pointBoxCollision(
     }
 
     return true;
+}
+
+/**
+ * Detects collision between a circle and a box (touching counts as a collision, like with the other shapes).
+ */
+export function circleBoxCollision(
+    circleX: number,
+    circleY: number,
+    circleRadius: number,
+    boxX: number,
+    boxY: number,
+    boxWidth: number,
+    boxHeight: number
+) {
+    // the point of the box that is closest to the circle's center (the center itself when it's inside the box)
+    const closestX = clamp(circleX, boxX, boxX + boxWidth);
+    const closestY = clamp(circleY, boxY, boxY + boxHeight);
+
+    const distanceX = circleX - closestX;
+    const distanceY = circleY - closestY;
+
+    return (
+        distanceX * distanceX + distanceY * distanceY <=
+        circleRadius * circleRadius
+    );
 }
