@@ -11,6 +11,7 @@
 
 ## Changed
 
+- ❗ It's compiled to ES2022 (it was ES2018), for the browsers from 2022 on (Chrome/Edge 98, Firefox 98, Safari 15.4), and Node.js 18 or newer.
 - ❗ `pollUntil` gives the `check` an `AbortSignal` that aborts when it gives up on it (when the time runs out, or the `signal` option aborts), so a request that hangs can be canceled. A `check` function with parameters of its own now gets the signal as its first one, wrap it in an arrow function to keep it as it was (`() => isReady()`).
 - ❗ `Preload` now recognizes more image (`gif`, `webp`, `avif`, `svg`, `bmp`, `ico`) and audio (`oga`, `opus` as `audio_ogg`, and a new `audio` type for `wav`, `m4a`, `aac`, `flac`, `weba`) extensions, which were loaded as text. To keep loading one of them as text (the markup of an `svg` file, for example), give it the `text` type.
 - ❗ `slugify` now writes out the latin letters that don't have a diacritic to strip (`ß`, `æ`, `œ`, `ø`, `ł`, `đ`, `ð`, `þ`, `ħ`, `ŧ`, `ı`), instead of dropping them (`Straße` is `strasse` instead of `stra-e`), so some slugs change.

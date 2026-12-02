@@ -9,6 +9,8 @@ A small, dependency-free collection of TypeScript utility functions and classes 
 - `npm install @drk4/utilities`
 - `pnpm add @drk4/utilities`
 
+It's compiled to ES2022, and works in the browsers from 2022 on (Chrome/Edge 98, Firefox 98, Safari 15.4) and in Node.js 18 or newer.
+
 # What's included
 
 | Category                | Functions / classes                                                                                 |
