@@ -2,7 +2,7 @@
 
 ❗ = breaking change
 
-# Unreleased
+# v9.0.0 - 02/12/2026
 
 ## Added
 
