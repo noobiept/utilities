@@ -377,13 +377,17 @@ describe("Preload", () => {
             { listener: "error", trigger: "load", status: 404 },
             { listener: "fileload", trigger: "load", status: 200 },
         ] as const;
+        const reportError = vi
+            .spyOn(window, "reportError")
+            .mockImplementation(() => {});
 
         cases.forEach(({ listener, trigger, status }) => {
             const requests = mockControlledXHR();
             const preload = new Preload();
             const complete = vi.fn();
+            const error = new Error("listener failed");
             const throwing = () => {
-                throw new Error("listener failed");
+                throw error;
             };
 
             preload.addEventListener(listener, throwing);
@@ -391,9 +395,8 @@ describe("Preload", () => {
 
             preload.load("file", "file.txt");
             requests[0].status = status;
-            expect(() => requests[0].trigger(trigger)).toThrow(
-                "listener failed"
-            );
+            requests[0].trigger(trigger);
+            expect(reportError).toHaveBeenLastCalledWith(error);
             expect(complete).toHaveBeenCalledTimes(1);
 
             // the next load still works
@@ -402,6 +405,8 @@ describe("Preload", () => {
             requests[1].trigger("error");
             expect(complete).toHaveBeenCalledTimes(2);
         });
+
+        reportError.mockRestore();
     });
 
     test("The file type comes from the file name, ignoring the case and the url's query/hash (regression: 'Image.PNG' or 'data.json?v=2' loaded as text).", () => {

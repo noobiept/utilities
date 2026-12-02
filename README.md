@@ -148,6 +148,31 @@ const dialog = new Dialog({
 dialog.open();
 ```
 
+```ts
+import { EventDispatcher } from "@drk4/utilities";
+
+// the events, and the data each one sends to the listeners
+type ShipEvents = {
+    hit: { damage: number };
+    destroyed: void;
+};
+
+class Ship extends EventDispatcher<ShipEvents> {
+    takeDamage(damage: number) {
+        this.dispatchEvent("hit", { damage });
+    }
+}
+
+const ship = new Ship();
+const controller = new AbortController();
+
+ship.addEventListener("hit", (data) => console.log(data.damage), {
+    signal: controller.signal, // removed once the signal is aborted (there's also 'once')
+});
+const stop = ship.addEventListener("destroyed", () => gameOver());
+stop(); // removes that listener
+```
+
 In Node you can require it (some things only work in the browser though):
 
 ```js

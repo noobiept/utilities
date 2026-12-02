@@ -1,4 +1,4 @@
-import { describe, test, expect, vi } from "vitest";
+import { describe, test, expect, expectTypeOf, vi } from "vitest";
 import { EventDispatcher } from "./event_dispatcher.js";
 
 describe("EventDispatcher", () => {
@@ -38,16 +38,195 @@ describe("EventDispatcher", () => {
         const listener = vi.fn();
 
         // try to add 2 times the same listener
-        const added1 = dispatcher.addEventListener(event, listener);
-        const added2 = dispatcher.addEventListener(event, listener);
-
-        // only the first call worked
-        expect(added1).toBe(true);
-        expect(added2).toBe(false);
+        dispatcher.addEventListener(event, listener);
+        const remove = dispatcher.addEventListener(event, listener);
 
         // when sending an event, should only call the listener once
         dispatcher.dispatchEvent(event);
         expect(listener).toHaveBeenCalledTimes(1);
+
+        // the second call returns a function that removes the listener as well
+        remove();
+        expect(dispatcher.hasListeners(event)).toBe(false);
+    });
+
+    test("Adding a listener returns a function that removes it.", () => {
+        const dispatcher = new EventDispatcher();
+        const listener = vi.fn();
+        const other = vi.fn();
+
+        const remove = dispatcher.addEventListener("test", listener);
+        dispatcher.addEventListener("test", other);
+        remove();
+        dispatcher.dispatchEvent("test");
+
+        expect(listener).not.toHaveBeenCalled();
+        expect(other).toHaveBeenCalledTimes(1);
+
+        // only that listener, even when it was added again
+        dispatcher.addEventListener("test", listener);
+        remove();
+        dispatcher.dispatchEvent("test");
+        expect(listener).toHaveBeenCalledTimes(1);
+
+        // and nothing once all of them were removed
+        const removeLater = dispatcher.addEventListener("test", vi.fn());
+        dispatcher.removeAllEventListeners();
+        expect(removeLater).not.toThrow();
+    });
+
+    test("A 'once' listener is removed after its first call (before it, so it isn't called again from a dispatch within it).", () => {
+        const dispatcher = new EventDispatcher();
+        const listener = vi.fn(() => dispatcher.dispatchEvent("test"));
+
+        dispatcher.addEventListener("test", listener, { once: true });
+        dispatcher.dispatchEvent("test");
+        dispatcher.dispatchEvent("test");
+
+        expect(listener).toHaveBeenCalledTimes(1);
+        expect(dispatcher.hasListeners("test")).toBe(false);
+    });
+
+    test("A listener is removed when its signal is aborted, and isn't added with a signal that was already aborted.", () => {
+        const dispatcher = new EventDispatcher();
+        const listener = vi.fn();
+        const controller = new AbortController();
+
+        dispatcher.addEventListener("test", listener, {
+            signal: controller.signal,
+        });
+        dispatcher.dispatchEvent("test");
+        controller.abort();
+        dispatcher.dispatchEvent("test");
+
+        expect(listener).toHaveBeenCalledTimes(1);
+        expect(dispatcher.hasListeners("test")).toBe(false);
+
+        const remove = dispatcher.addEventListener("test", listener, {
+            signal: controller.signal,
+        });
+        expect(dispatcher.hasListeners("test")).toBe(false);
+        remove();
+    });
+
+    test("A removed listener stops listening to its signal (so aborting it later doesn't remove the same listener added again).", () => {
+        const dispatcher = new EventDispatcher();
+        const listener = vi.fn();
+        const controller = new AbortController();
+        const stopListening = vi.spyOn(
+            controller.signal,
+            "removeEventListener"
+        );
+
+        const remove = dispatcher.addEventListener("test", listener, {
+            signal: controller.signal,
+        });
+        remove();
+        expect(stopListening).toHaveBeenCalledTimes(1);
+
+        dispatcher.addEventListener("test", listener);
+        controller.abort();
+        dispatcher.dispatchEvent("test");
+        expect(listener).toHaveBeenCalledTimes(1);
+
+        // and with the other ways to remove it
+        for (const removeIt of [
+            () => dispatcher.removeEventListener("other", listener),
+            () => dispatcher.removeEventListener("other"),
+            () => dispatcher.removeAllEventListeners(),
+            () => dispatcher.dispatchEvent("other"), // a 'once' listener
+        ]) {
+            const signal = new AbortController().signal;
+            const stop = vi.spyOn(signal, "removeEventListener");
+
+            dispatcher.addEventListener("other", listener, {
+                signal,
+                once: true,
+            });
+            removeIt();
+
+            expect(stop).toHaveBeenCalledTimes(1);
+            expect(dispatcher.hasListeners("other")).toBe(false);
+        }
+    });
+
+    test("A listener that throws doesn't stop the others, the error is reported instead (regression: it was thrown from 'dispatchEvent').", () => {
+        const dispatcher = new EventDispatcher();
+        const error = new Error("listener");
+        const reportError = vi
+            .spyOn(window, "reportError")
+            .mockImplementation(() => {});
+        const second = vi.fn();
+
+        dispatcher.addEventListener("test", () => {
+            throw error;
+        });
+        dispatcher.addEventListener("test", second);
+
+        expect(() => dispatcher.dispatchEvent("test")).not.toThrow();
+        expect(second).toHaveBeenCalledTimes(1);
+        expect(reportError).toHaveBeenCalledWith(error);
+
+        reportError.mockRestore();
+    });
+
+    test("Without 'reportError' (in Node), the error is thrown from a microtask.", () => {
+        const dispatcher = new EventDispatcher();
+        const error = new Error("listener");
+        const queueMicrotask = vi
+            .spyOn(globalThis, "queueMicrotask")
+            .mockImplementation(() => {});
+        vi.stubGlobal("reportError", undefined);
+
+        dispatcher.addEventListener("test", () => {
+            throw error;
+        });
+        dispatcher.dispatchEvent("test");
+
+        const task = queueMicrotask.mock.calls[0][0];
+        expect(task).toThrow(error);
+
+        vi.unstubAllGlobals();
+        queueMicrotask.mockRestore();
+    });
+
+    test("The data is typed from the event map.", () => {
+        const dispatcher = new EventDispatcher<{
+            count: number;
+            done: void;
+            maybe: string | undefined;
+        }>();
+        const counts: number[] = [];
+
+        dispatcher.addEventListener("count", (data) => {
+            expectTypeOf(data).toEqualTypeOf<number>();
+            counts.push(data);
+        });
+        dispatcher.addEventListener("done", (data) => {
+            expectTypeOf(data).toEqualTypeOf<void>();
+        });
+
+        dispatcher.dispatchEvent("count", 1);
+        dispatcher.dispatchEvent("done");
+        dispatcher.dispatchEvent("maybe");
+        expect(counts).toEqual([1]);
+
+        // @ts-expect-error the data is required
+        dispatcher.dispatchEvent("count");
+        // @ts-expect-error the data is a number
+        dispatcher.dispatchEvent("count", "1");
+        // @ts-expect-error not one of the events
+        dispatcher.addEventListener("other", () => {});
+
+        // a union of the event types still works, with data that isn't typed
+        const untyped = new EventDispatcher<"a" | "b">();
+        untyped.addEventListener("a", (data) => {
+            expectTypeOf(data).toBeAny();
+        });
+        untyped.dispatchEvent("a", { anything: true });
+        untyped.dispatchEvent("b");
+        // @ts-expect-error not one of the events
+        untyped.dispatchEvent("c");
     });
 
     test("Should return false when trying to remove an event that doesn't exist.", () => {

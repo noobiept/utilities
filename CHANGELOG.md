@@ -6,6 +6,8 @@
 
 ## Added
 
+- `EventDispatcher` takes an event map, with the data that each event sends to its listeners (`EventDispatcher<{ hit: { damage: number }; destroyed: void }>`), so the listeners' data and `dispatchEvent()` are typed. A union of the event types still works, with data that isn't typed.
+- `EventDispatcher.addEventListener()` has the `once` and `signal` options.
 - `sleep`, `retry`, and `pollUntil` can be canceled with an `AbortSignal` (the `signal` option): they reject with its reason right away (an `AbortError` by default), without waiting for a delay or an attempt/check that is still running.
 - `withTimeout` also takes a function, which gets an `AbortSignal` that aborts when the time runs out (with the `TimeoutError` as the reason), so the work can be canceled as well (`withTimeout((signal) => fetch(url, { signal }), 5000)`). Its third argument can now be options (`{ message, signal }`), a string is still the message.
 
@@ -13,6 +15,8 @@
 
 - ❗ It's compiled to ES2022 (it was ES2018), for the browsers from 2022 on (Chrome/Edge 98, Firefox 98, Safari 15.4), and Node.js 18 or newer.
 - ❗ `MouseButton`, `DialogPosition`, and `DialogButtons` are objects (`as const`) instead of TypeScript enums, with the same values, so a bundler can leave them out when they're not used. They don't map the values back to the names anymore (`DialogPosition[0]`).
+- ❗ `EventDispatcher.addEventListener()` returns a function that removes the listener (instead of whether it was added).
+- ❗ A listener that throws no longer stops the `EventDispatcher` from calling the others: like with the DOM events, the error is reported (with `reportError`, or thrown from a microtask where there's none, like in Node) instead of thrown from `dispatchEvent()`.
 - The package has the `sideEffects` field (only the stylesheets have side effects), so a bundler can leave out what isn't used.
 - ❗ `pollUntil` gives the `check` an `AbortSignal` that aborts when it gives up on it (when the time runs out, or the `signal` option aborts), so a request that hangs can be canceled. A `check` function with parameters of its own now gets the signal as its first one, wrap it in an arrow function to keep it as it was (`() => isReady()`).
 - ❗ `Preload` now recognizes more image (`gif`, `webp`, `avif`, `svg`, `bmp`, `ico`) and audio (`oga`, `opus` as `audio_ogg`, and a new `audio` type for `wav`, `m4a`, `aac`, `flac`, `weba`) extensions, which were loaded as text. To keep loading one of them as text (the markup of an `svg` file, for example), give it the `text` type.
