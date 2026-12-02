@@ -8,7 +8,7 @@
 
 > **sleep**(`ms`): `Promise`\<`void`\>
 
-Defined in: [source/async/async.ts:42](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L42)
+Defined in: [source/async/async.ts:18](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L18)
 
 Returns a promise that resolves after `ms` milliseconds (an `Infinity` delay never resolves).
 

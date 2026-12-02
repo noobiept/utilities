@@ -6,7 +6,7 @@
 
 # Interface: TimerArgs
 
-Defined in: [source/timer/timer.ts:15](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/timer/timer.ts#L15)
+Defined in: [source/timer/timer.ts:15](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L15)
 
 ## Properties
 
@@ -14,4 +14,4 @@ Defined in: [source/timer/timer.ts:15](https://github.com/noobiept/utilities/blo
 
 > `optional` **updateElement?**: [`UpdateElement`](../type-aliases/UpdateElement.md)
 
-Defined in: [source/timer/timer.ts:16](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/timer/timer.ts#L16)
+Defined in: [source/timer/timer.ts:16](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L16)

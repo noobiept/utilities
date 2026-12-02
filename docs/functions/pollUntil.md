@@ -8,7 +8,7 @@
 
 > **pollUntil**\<`T`\>(`check`, `options`): `Promise`\<`T`\>
 
-Defined in: [source/async/async.ts:152](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L152)
+Defined in: [source/async/async.ts:131](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L131)
 
 Calls `check` repeatedly until it returns a truthy value (which is then returned),
 or until `timeout` is exceeded (rejects with `TimeoutError`).

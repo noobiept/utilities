@@ -8,7 +8,7 @@
 
 > **createEnum**(`values`, `start?`): `object`
 
-Defined in: [source/object/object.ts:16](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/object/object.ts#L16)
+Defined in: [source/object/object.ts:16](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/object/object.ts#L16)
 
 Enum - A way to associate a string name to a number.
 

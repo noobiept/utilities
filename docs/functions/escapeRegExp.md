@@ -8,7 +8,7 @@
 
 > **escapeRegExp**(`str`): `string`
 
-Defined in: [source/string/string.ts:62](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/string/string.ts#L62)
+Defined in: [source/string/string.ts:103](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/string/string.ts#L103)
 
 Escapes regex metacharacters so the string can be used as a literal inside a `RegExp`.
 

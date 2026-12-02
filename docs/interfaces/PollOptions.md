@@ -6,7 +6,7 @@
 
 # Interface: PollOptions
 
-Defined in: [source/async/async.ts:141](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L141)
+Defined in: [source/async/async.ts:120](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L120)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [source/async/async.ts:141](https://github.com/noobiept/utilities/bl
 
 > **interval**: `number`
 
-Defined in: [source/async/async.ts:143](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L143)
+Defined in: [source/async/async.ts:122](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L122)
 
 Milliseconds between checks.
 
@@ -24,6 +24,6 @@ Milliseconds between checks.
 
 > **timeout**: `number`
 
-Defined in: [source/async/async.ts:145](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L145)
+Defined in: [source/async/async.ts:124](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L124)
 
 Total milliseconds before giving up and rejecting with a `TimeoutError` (including a check that is still running). The last check is at the deadline. Use `Infinity` to never give up.

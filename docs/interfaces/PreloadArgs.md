@@ -6,7 +6,7 @@
 
 # Interface: PreloadArgs
 
-Defined in: [source/preload/preload.ts:43](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/preload/preload.ts#L43)
+Defined in: [source/preload/preload.ts:58](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/preload/preload.ts#L58)
 
 ## Properties
 
@@ -14,4 +14,4 @@ Defined in: [source/preload/preload.ts:43](https://github.com/noobiept/utilities
 
 > `optional` **saveGlobal?**: `boolean`
 
-Defined in: [source/preload/preload.ts:44](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/preload/preload.ts#L44)
+Defined in: [source/preload/preload.ts:59](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/preload/preload.ts#L59)

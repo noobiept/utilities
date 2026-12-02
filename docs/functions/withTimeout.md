@@ -8,7 +8,7 @@
 
 > **withTimeout**\<`T`\>(`promise`, `ms`, `message?`): `Promise`\<`T`\>
 
-Defined in: [source/async/async.ts:50](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L50)
+Defined in: [source/async/async.ts:26](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L26)
 
 Resolves with the value of `promise` if it settles before `ms` elapses,
 otherwise rejects with a `TimeoutError`. An `Infinity` timeout never rejects.

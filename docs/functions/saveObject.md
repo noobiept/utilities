@@ -8,7 +8,7 @@
 
 > **saveObject**(`key`, `value`): `void`
 
-Defined in: [source/local\_storage/local\_storage.ts:22](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/local_storage/local_storage.ts#L22)
+Defined in: [source/local\_storage/local\_storage.ts:22](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/local_storage/local_storage.ts#L22)
 
 Saves in the `localStorage` a json string representation of the `value`.
 

@@ -6,7 +6,7 @@
 
 # Interface: RetryOptions
 
-Defined in: [source/async/async.ts:95](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L95)
+Defined in: [source/async/async.ts:71](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L71)
 
 ## Properties
 
@@ -14,9 +14,9 @@ Defined in: [source/async/async.ts:95](https://github.com/noobiept/utilities/blo
 
 > **attempts**: `number`
 
-Defined in: [source/async/async.ts:97](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L97)
+Defined in: [source/async/async.ts:73](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L73)
 
-Total number of attempts (including the first one). Must be >= 1.
+Total number of attempts (including the first one). Must be >= 1 (a fraction is rounded down).
 
 ***
 
@@ -24,7 +24,7 @@ Total number of attempts (including the first one). Must be >= 1.
 
 > `optional` **backoff?**: `number`
 
-Defined in: [source/async/async.ts:101](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L101)
+Defined in: [source/async/async.ts:77](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L77)
 
 Multiplier applied to `delay` after each failed attempt. Defaults to 1 (constant delay).
 
@@ -34,7 +34,7 @@ Multiplier applied to `delay` after each failed attempt. Defaults to 1 (constant
 
 > `optional` **delay?**: `number`
 
-Defined in: [source/async/async.ts:99](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L99)
+Defined in: [source/async/async.ts:75](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L75)
 
 Milliseconds to wait between attempts. Defaults to 0 (immediate retry).
 
@@ -44,7 +44,7 @@ Milliseconds to wait between attempts. Defaults to 0 (immediate retry).
 
 > `optional` **onError?**: (`error`, `attempt`) => `void`
 
-Defined in: [source/async/async.ts:103](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L103)
+Defined in: [source/async/async.ts:79](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L79)
 
 Called with the error and the (1-indexed) attempt number after each failure.
 

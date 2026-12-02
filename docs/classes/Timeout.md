@@ -6,17 +6,15 @@
 
 # Class: Timeout
 
-Defined in: [source/timeout/timeout.ts:4](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/timeout/timeout.ts#L4)
+Defined in: [source/timeout/timeout.ts:6](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timeout/timeout.ts#L6)
 
-Call a function after a certain time has passed. Uses the `window.setTimeout()`.
+Call a function after a certain time has passed, like `setTimeout()` (but a delay longer than about 24.8 days works too, and an `Infinity` one never calls it).
 
 ## Constructors
 
 ### Constructor
 
 > **new Timeout**(): `Timeout`
-
-Defined in: [source/timeout/timeout.ts:8](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/timeout/timeout.ts#L8)
 
 #### Returns
 
@@ -28,7 +26,7 @@ Defined in: [source/timeout/timeout.ts:8](https://github.com/noobiept/utilities/
 
 > **clear**(): `void`
 
-Defined in: [source/timeout/timeout.ts:32](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/timeout/timeout.ts#L32)
+Defined in: [source/timeout/timeout.ts:28](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timeout/timeout.ts#L28)
 
 Cancels the timeout.
 
@@ -42,7 +40,7 @@ Cancels the timeout.
 
 > **isActive**(): `boolean`
 
-Defined in: [source/timeout/timeout.ts:40](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/timeout/timeout.ts#L40)
+Defined in: [source/timeout/timeout.ts:37](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timeout/timeout.ts#L37)
 
 Returns whether the timeout is active or not.
 
@@ -56,7 +54,7 @@ Returns whether the timeout is active or not.
 
 > **start**(`functionToCall`, `interval`): `void`
 
-Defined in: [source/timeout/timeout.ts:16](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/timeout/timeout.ts#L16)
+Defined in: [source/timeout/timeout.ts:13](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timeout/timeout.ts#L13)
 
 Starts the timeout. If there was an active timeout already, that one is canceled.
 

@@ -6,7 +6,7 @@
 
 # Class: TimeoutError
 
-Defined in: [source/async/async.ts:6](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L6)
+Defined in: [source/async/async.ts:8](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L8)
 
 Error thrown by `withTimeout`, `pollUntil`, and other helpers when a deadline is missed.
 
@@ -20,7 +20,7 @@ Error thrown by `withTimeout`, `pollUntil`, and other helpers when a deadline is
 
 > **new TimeoutError**(`message?`): `TimeoutError`
 
-Defined in: [source/async/async.ts:7](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L7)
+Defined in: [source/async/async.ts:9](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L9)
 
 #### Parameters
 

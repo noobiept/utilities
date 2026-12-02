@@ -8,11 +8,13 @@
 
 > **randomString**(`length`, `alphabet?`): `string`
 
-Defined in: [source/string/string.ts:74](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/string/string.ts#L74)
+Defined in: [source/string/string.ts:117](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/string/string.ts#L117)
 
 Generates a random string of `length` characters drawn uniformly from `alphabet`.
 Defaults to URL-safe alphanumerics. Returns an empty string if `length < 1` or
 the alphabet is empty.
+
+It uses `Math.random()`, which isn't cryptographically secure: don't use it for secrets (like tokens or passwords).
 
 ## Parameters
 

@@ -8,9 +8,10 @@
 
 > **getRandomFloat**(`min`, `max`): `number`
 
-Defined in: [source/number/number.ts:6](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/number/number.ts#L6)
+Defined in: [source/number/number.ts:13](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/number/number.ts#L13)
 
 Returns a random float number between `min` (inclusive) and `max` (exclusive).
+If `min` is higher than `max`, then `min` is set to the same value as `max`.
 
 ## Parameters
 

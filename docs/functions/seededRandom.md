@@ -8,13 +8,14 @@
 
 > **seededRandom**(`seed`): `object`
 
-Defined in: [source/random/random.ts:85](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/random/random.ts#L85)
+Defined in: [source/random/random.ts:51](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/random/random.ts#L51)
 
 Seeded random number generator, returns an object with the same shape as the
 stand-alone helpers but with reproducible output for a given `seed`.
 
 Uses mulberry32 internally — fast, small, and good enough for games, tests, and
 procedural generation. Not suitable for cryptography.
+The seed is used as a 32-bit unsigned integer (a fraction is dropped).
 
 ## Parameters
 
@@ -116,7 +117,7 @@ readonly `T`[]
 
 ### shuffle
 
-> **shuffle**: \<`T`\>(`array`) => `T`[] = `shuffleInPlace`
+> **shuffle**: \<`T`\>(`array`) => `T`[]
 
 #### Type Parameters
 

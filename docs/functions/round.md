@@ -8,9 +8,9 @@
 
 > **round**(`num`, `dec`): `number`
 
-Defined in: [source/number/number.ts:78](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/number/number.ts#L78)
+Defined in: [source/number/number.ts:85](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/number/number.ts#L85)
 
-Rounds a number to a specified decimal case.
+Rounds a number to a specified decimal case (a whole number, `0` or more).
 
 ## Parameters
 

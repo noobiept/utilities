@@ -6,7 +6,7 @@
 
 # Interface: Debounced()\<Args\>
 
-Defined in: [source/async/async.ts:182](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L182)
+Defined in: [source/async/async.ts:161](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L161)
 
 ## Type Parameters
 
@@ -16,7 +16,7 @@ Defined in: [source/async/async.ts:182](https://github.com/noobiept/utilities/bl
 
 > **Debounced**(...`args`): `void`
 
-Defined in: [source/async/async.ts:183](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L183)
+Defined in: [source/async/async.ts:162](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L162)
 
 ## Parameters
 
@@ -34,7 +34,7 @@ Defined in: [source/async/async.ts:183](https://github.com/noobiept/utilities/bl
 
 > **cancel**(): `void`
 
-Defined in: [source/async/async.ts:185](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L185)
+Defined in: [source/async/async.ts:164](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L164)
 
 Cancel any pending call without invoking `fn`.
 
@@ -48,7 +48,7 @@ Cancel any pending call without invoking `fn`.
 
 > **flush**(): `void`
 
-Defined in: [source/async/async.ts:187](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L187)
+Defined in: [source/async/async.ts:166](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L166)
 
 Invoke any pending call immediately.
 

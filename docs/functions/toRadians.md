@@ -8,7 +8,7 @@
 
 > **toRadians**(`degrees`): `number`
 
-Defined in: [source/trigonometry/trigonometry.ts:39](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/trigonometry/trigonometry.ts#L39)
+Defined in: [source/trigonometry/trigonometry.ts:39](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/trigonometry/trigonometry.ts#L39)
 
 Converts a number in `degrees` to `radians` and returns it.
 

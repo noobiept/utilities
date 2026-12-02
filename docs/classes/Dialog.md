@@ -6,7 +6,7 @@
 
 # Class: Dialog
 
-Defined in: [source/dialog/dialog.ts:79](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/dialog/dialog.ts#L79)
+Defined in: [source/dialog/dialog.ts:84](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L84)
 
 Create a dialog window with the given message.
 Can be a modal (forces user interaction) or not.
@@ -23,13 +23,15 @@ There's some basic styling available, that you can import in case there's no nee
 
     import "@drk4/utilities/dialog.css";
 
+For assistive technologies, the dialog has the `dialog` role (and `aria-modal` when it's modal), named after its title and described by its body.
+
 ## Constructors
 
 ### Constructor
 
 > **new Dialog**(`args`): `Dialog`
 
-Defined in: [source/dialog/dialog.ts:97](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/dialog/dialog.ts#L97)
+Defined in: [source/dialog/dialog.ts:102](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L102)
 
 #### Parameters
 
@@ -47,7 +49,7 @@ Defined in: [source/dialog/dialog.ts:97](https://github.com/noobiept/utilities/b
 
 > `readonly` **body**: `HTMLElement`
 
-Defined in: [source/dialog/dialog.ts:82](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/dialog/dialog.ts#L82)
+Defined in: [source/dialog/dialog.ts:87](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L87)
 
 ***
 
@@ -55,7 +57,7 @@ Defined in: [source/dialog/dialog.ts:82](https://github.com/noobiept/utilities/b
 
 > `readonly` `optional` **buttons?**: `HTMLElement`
 
-Defined in: [source/dialog/dialog.ts:83](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/dialog/dialog.ts#L83)
+Defined in: [source/dialog/dialog.ts:88](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L88)
 
 ***
 
@@ -63,7 +65,7 @@ Defined in: [source/dialog/dialog.ts:83](https://github.com/noobiept/utilities/b
 
 > `readonly` **container**: `HTMLElement`
 
-Defined in: [source/dialog/dialog.ts:80](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/dialog/dialog.ts#L80)
+Defined in: [source/dialog/dialog.ts:85](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L85)
 
 ***
 
@@ -71,7 +73,7 @@ Defined in: [source/dialog/dialog.ts:80](https://github.com/noobiept/utilities/b
 
 > `readonly` **title**: `HTMLElement`
 
-Defined in: [source/dialog/dialog.ts:81](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/dialog/dialog.ts#L81)
+Defined in: [source/dialog/dialog.ts:86](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L86)
 
 ## Methods
 
@@ -79,7 +81,7 @@ Defined in: [source/dialog/dialog.ts:81](https://github.com/noobiept/utilities/b
 
 > **close**(): `void`
 
-Defined in: [source/dialog/dialog.ts:405](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/dialog/dialog.ts#L405)
+Defined in: [source/dialog/dialog.ts:421](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L421)
 
 Remove the dialog from the page.
 
@@ -93,7 +95,7 @@ Remove the dialog from the page.
 
 > **isOpened**(): `boolean`
 
-Defined in: [source/dialog/dialog.ts:427](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/dialog/dialog.ts#L427)
+Defined in: [source/dialog/dialog.ts:443](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L443)
 
 Check if the dialog is opened or not.
 
@@ -107,7 +109,7 @@ Check if the dialog is opened or not.
 
 > **open**(): `void`
 
-Defined in: [source/dialog/dialog.ts:377](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/dialog/dialog.ts#L377)
+Defined in: [source/dialog/dialog.ts:393](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L393)
 
 Add the dialog to the page.
 
@@ -121,7 +123,7 @@ Add the dialog to the page.
 
 > **setBody**(`content`): `void`
 
-Defined in: [source/dialog/dialog.ts:459](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/dialog/dialog.ts#L459)
+Defined in: [source/dialog/dialog.ts:475](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L475)
 
 Change the body of the dialog.
 A string is set as plain text — pass an `HTMLElement` if you need HTML content.
@@ -142,7 +144,7 @@ A string is set as plain text — pass an `HTMLElement` if you need HTML content
 
 > **setTitle**(`content`): `void`
 
-Defined in: [source/dialog/dialog.ts:446](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/dialog/dialog.ts#L446)
+Defined in: [source/dialog/dialog.ts:462](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L462)
 
 Change the title of the dialog.
 A string is set as plain text — pass an `HTMLElement` if you need HTML content.
@@ -163,7 +165,7 @@ A string is set as plain text — pass an `HTMLElement` if you need HTML content
 
 > **toggle**(): `void`
 
-Defined in: [source/dialog/dialog.ts:434](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/dialog/dialog.ts#L434)
+Defined in: [source/dialog/dialog.ts:450](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L450)
 
 Toggle between the open/close state.
 

@@ -8,7 +8,7 @@
 
 > **PreloadData** = `object`
 
-Defined in: [source/preload/preload.ts:4](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/preload/preload.ts#L4)
+Defined in: [source/preload/preload.ts:4](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/preload/preload.ts#L4)
 
 ## Index Signature
 

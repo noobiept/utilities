@@ -6,7 +6,7 @@
 
 # Interface: Throttled()\<Args\>
 
-Defined in: [source/async/async.ts:235](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L235)
+Defined in: [source/async/async.ts:212](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L212)
 
 ## Type Parameters
 
@@ -16,7 +16,7 @@ Defined in: [source/async/async.ts:235](https://github.com/noobiept/utilities/bl
 
 > **Throttled**(...`args`): `void`
 
-Defined in: [source/async/async.ts:236](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L236)
+Defined in: [source/async/async.ts:213](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L213)
 
 ## Parameters
 
@@ -34,7 +34,7 @@ Defined in: [source/async/async.ts:236](https://github.com/noobiept/utilities/bl
 
 > **cancel**(): `void`
 
-Defined in: [source/async/async.ts:238](https://github.com/noobiept/utilities/blob/b21d9fb0c9b704e42a1118c2425caf151c654ec9/source/async/async.ts#L238)
+Defined in: [source/async/async.ts:215](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L215)
 
 Cancel any pending trailing call and reset the throttle window.
 
