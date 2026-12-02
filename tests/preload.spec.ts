@@ -227,6 +227,88 @@ test.describe("Preload", () => {
         expect(loaded).toEqual({ gif: true, webp: true, svg: true, wav: true });
     });
 
+    test("Should resolve with the files of the call, and unload a file.", async ({
+        page,
+    }) => {
+        const result = await page.evaluate(async () => {
+            const devBuild = "/build/index.js";
+            const { Preload } = await import(devBuild);
+            const preload = new Preload();
+
+            const loaded = await preload.loadManifest([
+                { id: "text", path: "assets/text.txt" },
+                { id: "mp3", path: "assets/scumm_bar.mp3" },
+            ]);
+            const audio: HTMLAudioElement = preload.get("mp3");
+            const unloaded = preload.unload("mp3");
+
+            // the audio's object url was revoked, so it can't play anymore
+            const error = await new Promise((resolve) => {
+                audio.addEventListener("error", () => resolve(true), {
+                    once: true,
+                });
+                audio.load();
+            });
+
+            return {
+                loaded,
+                unloaded,
+                mp3: preload.get("mp3") ?? null,
+                error,
+            };
+        });
+
+        // in the order they finished loading
+        expect(result.loaded.failed_ids).toEqual([]);
+        expect([...result.loaded.loaded_ids].sort()).toEqual(["mp3", "text"]);
+        expect(result.unloaded).toBe(true);
+        expect(result.mp3).toBeNull();
+        expect(result.error).toBe(true);
+    });
+
+    test("Should cancel the files that are still loading when the signal is aborted.", async ({
+        page,
+    }) => {
+        // a file that takes long enough to still be loading when it's aborted
+        await page.route("**/slow.txt", async (route) => {
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            await route.fulfill({ body: "slow" }).catch(() => {});
+        });
+
+        const result = await page.evaluate(async () => {
+            const devBuild = "/build/index.js";
+            const { Preload } = await import(devBuild);
+            const preload = new Preload();
+            const controller = new AbortController();
+            const events: string[] = [];
+
+            preload.addEventListener("abort", (data: { id: string }) => {
+                events.push(`abort ${data.id}`);
+            });
+            preload.addEventListener(
+                "complete",
+                (data: { failed_ids: string[] }) => {
+                    events.push(`complete ${data.failed_ids}`);
+                }
+            );
+
+            const loading = preload.load("slow", "slow.txt", {
+                signal: controller.signal,
+            });
+            setTimeout(() => controller.abort(), 100);
+
+            const error = await loading.catch((error: Error) => error.name);
+
+            return { error, events, slow: preload.get("slow") ?? null };
+        });
+
+        expect(result).toEqual({
+            error: "AbortError",
+            events: ["abort slow", "complete slow"],
+            slow: null,
+        });
+    });
+
     test("Should dispatch the 'complete' event for an empty manifest (regression: it never came).", async ({
         page,
     }) => {

@@ -125,13 +125,20 @@ timeout.start(() => {
 import { Preload } from "@drk4/utilities";
 
 const preload = new Preload();
-const manifest = [{ id: "something", path: "path/image.png" }];
-
-preload.addEventListener("complete", (loaded) => {
-    const image = preload.get("something");
-    // do something with it
+preload.addEventListener("progress", (progress) => {
+    loadingBar.value = progress; // from 0 to 100
 });
-preload.loadManifest(manifest);
+
+const manifest = [
+    { id: "hero", path: "images/hero.png" },
+    { id: "level1", path: "levels/1.json" },
+];
+const { failed_ids } = await preload.loadManifest(manifest);
+
+const hero = preload.get<HTMLImageElement>("hero");
+
+// leaving the level, the files can be unloaded (an audio's object url is revoked as well)
+preload.unload("level1");
 ```
 
 ```ts

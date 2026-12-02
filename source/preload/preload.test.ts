@@ -1,4 +1,12 @@
-import { describe, test, expect, afterEach, vi, type Mock } from "vitest";
+import {
+    describe,
+    test,
+    expect,
+    expectTypeOf,
+    afterEach,
+    vi,
+    type Mock,
+} from "vitest";
 import {
     mockXHR,
     mockURL,
@@ -9,7 +17,7 @@ import {
     generateFakeImageResponse,
     generateFakeAudioResponse,
 } from "../tests/mocks/generate_data.js";
-import { Preload } from "./preload.js";
+import { Preload, type PreloadResult } from "./preload.js";
 
 type XhrListener = (event: ProgressEvent) => void;
 
@@ -17,8 +25,10 @@ type ControlledXhr = {
     status: number;
     response: any;
     responseType: XMLHttpRequestResponseType;
+    readyState: number;
     open: Mock;
     send: Mock;
+    abort: Mock;
     trigger: (type: string, event?: ProgressEvent) => void;
 };
 
@@ -26,9 +36,12 @@ function mockControlledXHR() {
     const requests: ControlledXhr[] = [];
 
     class MockXHR {
+        static DONE = 4;
+
         status = 200;
         response: any = "";
         responseType: XMLHttpRequestResponseType = "";
+        readyState = 1;
         private listeners: Record<string, XhrListener[]> = {};
 
         constructor() {
@@ -37,6 +50,13 @@ function mockControlledXHR() {
 
         open = vi.fn();
         send = vi.fn();
+
+        // like the browser, it dispatches the 'abort' event right away (when it's still loading)
+        abort = vi.fn(() => {
+            if (this.readyState !== MockXHR.DONE) {
+                this.trigger("abort");
+            }
+        });
 
         addEventListener(type: string, listener: XhrListener) {
             if (!this.listeners[type]) {
@@ -47,6 +67,10 @@ function mockControlledXHR() {
         }
 
         trigger(type: string, event = new ProgressEvent(type)) {
+            if (["load", "error", "abort"].includes(type)) {
+                this.readyState = MockXHR.DONE;
+            }
+
             this.listeners[type]?.forEach((listener) => {
                 listener.call(this, event);
             });
@@ -277,7 +301,7 @@ describe("Preload", () => {
     });
 
     test("Saving in a global object instead of on the preload instance.", () => {
-        expect.assertions(2);
+        expect.assertions(3);
 
         const textContent = "test test";
         const id = "text";
@@ -287,13 +311,12 @@ describe("Preload", () => {
         const manifest = [{ id, path: "text.txt" }];
 
         preload.addEventListener("complete", (_data) => {
-            // shouldn't be in the instance
-            const text = preload.get(id);
-            expect(text).toBeUndefined();
+            // in the global state (where the instance gets it from as well)
+            expect(Preload.get(id)).toBe(textContent);
+            expect(preload.get(id)).toBe(textContent);
 
-            // but in the global state
-            const globalText = Preload.get(id);
-            expect(globalText).toBe(textContent);
+            // and not in another instance
+            expect(new Preload().get(id)).toBeUndefined();
         });
         preload.loadManifest(manifest);
     });
@@ -749,7 +772,7 @@ describe("Preload", () => {
         });
     });
 
-    test("A manifest with an invalid url throws, without loading or counting any of its files (regression: the 'complete' event never came).", () => {
+    test("A manifest with an invalid url rejects, without loading or counting any of its files (regression: the 'complete' event never came).", async () => {
         const requests = mockControlledXHR();
         const ControlledXhr = window.XMLHttpRequest as any;
 
@@ -766,12 +789,12 @@ describe("Preload", () => {
         const onComplete = vi.fn();
         preload.addEventListener("complete", onComplete);
 
-        expect(() =>
+        await expect(
             preload.loadManifest([
                 { id: "valid", path: "valid.txt" },
                 { id: "invalid", path: "http://[" },
             ])
-        ).toThrow(DOMException);
+        ).rejects.toThrow(DOMException);
         expect(
             requests.every((request) => !request.send.mock.calls.length)
         ).toBe(true);
@@ -788,13 +811,13 @@ describe("Preload", () => {
         });
     });
 
-    test("An unknown file type throws a TypeError, without loading anything (regression: the 'complete' event never came).", () => {
+    test("An unknown file type rejects with a TypeError, without loading anything (regression: the 'complete' event never came).", async () => {
         const requests = mockControlledXHR();
         const preload = new Preload();
 
-        expect(() =>
-            preload.load("video", "video.mp4", "video" as any)
-        ).toThrow(TypeError);
+        await expect(
+            preload.load("video", "video.mp4", { type: "video" as any })
+        ).rejects.toThrow(TypeError);
         expect(requests).toHaveLength(0);
     });
 
@@ -893,5 +916,309 @@ describe("Preload", () => {
             .mocked(window.URL.createObjectURL)
             .mock.calls.map(([blob]) => (blob as Blob).type);
         expect(blobs).toEqual(["audio/mpeg", "audio/ogg"]);
+    });
+
+    describe("promises and cancellation", () => {
+        /**
+         * An image that loads (or fails) when the test says so.
+         */
+        function mockControlledImage() {
+            const images: { onload: () => void; onerror: () => void }[] = [];
+
+            window.Image = class {
+                onload = () => {};
+                onerror = () => {};
+                src = "";
+
+                constructor() {
+                    images.push(this);
+                }
+            } as any;
+
+            return images;
+        }
+
+        test("'loadManifest' resolves with the files of that call, while the 'complete' event has all the files that were loading.", async () => {
+            const requests = mockControlledXHR();
+            const preload = new Preload();
+            const onComplete = vi.fn();
+            preload.addEventListener("complete", onComplete);
+
+            const first = preload.loadManifest([
+                { id: "a", path: "a.txt" },
+                { id: "b", path: "b.txt" },
+            ]);
+            const second = preload.load("c", "c.txt");
+
+            requests[0].trigger("load");
+            requests[2].trigger("load");
+            requests[1].status = 404;
+            requests[1].trigger("load");
+
+            await expect(first).resolves.toEqual({
+                loaded_ids: ["a"],
+                failed_ids: ["b"],
+            });
+            await expect(second).resolves.toEqual({
+                loaded_ids: ["c"],
+                failed_ids: [],
+            });
+            expect(onComplete).toHaveBeenCalledExactlyOnceWith({
+                loaded_ids: ["a", "c"],
+                failed_ids: ["b"],
+            });
+        });
+
+        test("An empty manifest resolves with no files.", async () => {
+            const preload = new Preload();
+
+            await expect(preload.loadManifest([])).resolves.toEqual({
+                loaded_ids: [],
+                failed_ids: [],
+            });
+        });
+
+        test("Aborting cancels the files that are still loading (they fail, with an 'abort' event), and rejects with the signal's reason.", async () => {
+            const requests = mockControlledXHR();
+            const preload = new Preload();
+            const controller = new AbortController();
+            const onAbort = vi.fn();
+            const onComplete = vi.fn();
+            preload.addEventListener("abort", onAbort);
+            preload.addEventListener("complete", onComplete);
+
+            const loading = preload.loadManifest(
+                [
+                    { id: "loaded", path: "loaded.txt" },
+                    { id: "cancelled", path: "cancelled.txt" },
+                ],
+                { signal: controller.signal }
+            );
+            requests[0].response = "text";
+            requests[0].trigger("load");
+
+            const reason = new Error("stop");
+            controller.abort(reason);
+
+            await expect(loading).rejects.toBe(reason);
+            expect(requests[0].abort).not.toHaveBeenCalled();
+            expect(requests[1].abort).toHaveBeenCalledTimes(1);
+            expect(onAbort).toHaveBeenCalledExactlyOnceWith({
+                id: "cancelled",
+                event: expect.any(ProgressEvent),
+            });
+            expect(onComplete).toHaveBeenCalledExactlyOnceWith({
+                loaded_ids: ["loaded"],
+                failed_ids: ["cancelled"],
+            });
+
+            // what was loaded before is kept
+            expect(preload.get("loaded")).toBe("text");
+        });
+
+        test("Aborting while a file is being decoded cancels it (the decoded file isn't kept).", async () => {
+            const requests = mockControlledXHR();
+            const images = mockControlledImage();
+            mockURL();
+            const preload = new Preload();
+            const controller = new AbortController();
+            const onAbort = vi.fn();
+            const onFileLoad = vi.fn();
+            preload.addEventListener("abort", onAbort);
+            preload.addEventListener("fileload", onFileLoad);
+
+            const loading = preload.load("image", "image.png", {
+                signal: controller.signal,
+            });
+            requests[0].response = new Blob();
+            requests[0].trigger("load");
+
+            controller.abort();
+            images[0].onload();
+
+            await expect(loading).rejects.toThrow(
+                expect.objectContaining({ name: "AbortError" })
+            );
+            expect(onAbort).toHaveBeenCalledTimes(1);
+            expect(onFileLoad).not.toHaveBeenCalled();
+            expect(preload.get("image")).toBeUndefined();
+        });
+
+        test("An audio that was cancelled while being decoded has its object url revoked.", async () => {
+            const requests = mockControlledXHR();
+            mockURL();
+            const audios: { oncanplay: (() => void) | null }[] = [];
+            window.Audio = class {
+                oncanplay: (() => void) | null = null;
+                onerror: (() => void) | null = null;
+                src = "";
+                load = vi.fn();
+
+                constructor() {
+                    audios.push(this);
+                }
+            } as any;
+
+            const preload = new Preload();
+            const controller = new AbortController();
+            const loading = preload.load("sound", "sound.wav", {
+                signal: controller.signal,
+            });
+            requests[0].response = new Blob();
+            requests[0].trigger("load");
+
+            controller.abort();
+            audios[0].oncanplay!();
+
+            await expect(loading).rejects.toThrow();
+            expect(window.URL.revokeObjectURL).toHaveBeenCalledWith("asd");
+            expect(preload.get("sound")).toBeUndefined();
+        });
+
+        test("A signal that was already aborted rejects without loading anything (or dispatching any event).", async () => {
+            const requests = mockControlledXHR();
+            const preload = new Preload();
+            const onComplete = vi.fn();
+            preload.addEventListener("complete", onComplete);
+
+            const reason = new Error("aborted before");
+            await expect(
+                preload.load("file", "file.txt", {
+                    signal: AbortSignal.abort(reason),
+                })
+            ).rejects.toBe(reason);
+            await expect(
+                preload.loadManifest([], { signal: AbortSignal.abort() })
+            ).rejects.toThrow();
+
+            expect(requests).toHaveLength(0);
+            expect(onComplete).not.toHaveBeenCalled();
+        });
+
+        test("Aborting after the files are done doesn't do anything (it stopped listening to the signal).", async () => {
+            const requests = mockControlledXHR();
+            const preload = new Preload();
+            const controller = new AbortController();
+            const stopListening = vi.spyOn(
+                controller.signal,
+                "removeEventListener"
+            );
+            const onAbort = vi.fn();
+            preload.addEventListener("abort", onAbort);
+
+            const loading = preload.load("file", "file.txt", {
+                signal: controller.signal,
+            });
+            requests[0].trigger("load");
+            await expect(loading).resolves.toEqual({
+                loaded_ids: ["file"],
+                failed_ids: [],
+            });
+            expect(stopListening).toHaveBeenCalledTimes(1);
+
+            controller.abort();
+            expect(requests[0].abort).not.toHaveBeenCalled();
+            expect(onAbort).not.toHaveBeenCalled();
+
+            // the same with an empty manifest
+            const empty = new AbortController();
+            const stopEmpty = vi.spyOn(empty.signal, "removeEventListener");
+            await preload.loadManifest([], { signal: empty.signal });
+            expect(stopEmpty).toHaveBeenCalledTimes(1);
+        });
+
+        test("The events after a file is done (a late 'progress'/'error') are ignored.", () => {
+            const requests = mockControlledXHR();
+            const preload = new Preload();
+            const onProgress = vi.fn();
+            const onComplete = vi.fn();
+            preload.addEventListener("progress", onProgress);
+            preload.addEventListener("complete", onComplete);
+
+            preload.load("file", "file.txt");
+            requests[0].trigger("load");
+            requests[0].trigger("progress");
+            requests[0].trigger("error");
+
+            expect(onProgress).not.toHaveBeenCalled();
+            expect(onComplete).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe("unload", () => {
+        test("Removes a loaded file.", async () => {
+            const requests = mockControlledXHR();
+            const preload = new Preload();
+
+            const loading = preload.load("file", "file.txt");
+            requests[0].response = "text";
+            requests[0].trigger("load");
+            await loading;
+
+            expect(preload.unload("file")).toBe(true);
+            expect(preload.get("file")).toBeUndefined();
+            expect(preload.unload("file")).toBe(false);
+            expect(preload.unload("never loaded")).toBe(false);
+        });
+
+        test("Removes a file from the global data with 'saveGlobal'.", () => {
+            const requests = mockControlledXHR();
+            const preload = new Preload({ saveGlobal: true });
+
+            preload.load("global file", "file.txt");
+            requests[0].response = "text";
+            requests[0].trigger("load");
+            expect(Preload.get("global file")).toBe("text");
+
+            expect(new Preload().unload("global file")).toBe(false);
+            expect(preload.unload("global file")).toBe(true);
+            expect(Preload.get("global file")).toBeUndefined();
+        });
+
+        test("Revokes the object url that an audio plays from (once).", () => {
+            const requests = mockControlledXHR();
+            mockURL();
+            mockAudio();
+            const preload = new Preload();
+
+            preload.load("sound", "sound.wav");
+            requests[0].response = new Blob();
+            requests[0].trigger("load");
+            expect(window.URL.revokeObjectURL).not.toHaveBeenCalled();
+
+            expect(preload.get("sound")).toBeInstanceOf(window.Audio);
+            preload.unload("sound");
+            preload.unload("sound");
+            expect(window.URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith(
+                "asd"
+            );
+        });
+    });
+
+    test("The events and the results are typed.", async () => {
+        mockControlledXHR();
+        const preload = new Preload();
+
+        preload.addEventListener("progress", (progress) => {
+            expectTypeOf(progress).toEqualTypeOf<number>();
+        });
+        preload.addEventListener("error", (data) => {
+            expectTypeOf(data.status).toEqualTypeOf<number>();
+            expectTypeOf(data.error).toEqualTypeOf<Error | undefined>();
+        });
+        preload.addEventListener("complete", (data) => {
+            expectTypeOf(data).toEqualTypeOf<PreloadResult>();
+        });
+        expectTypeOf(preload.load("a", "a.txt")).toEqualTypeOf<
+            Promise<PreloadResult>
+        >();
+        expectTypeOf(preload.get<HTMLImageElement>("a")).toEqualTypeOf<
+            HTMLImageElement | undefined
+        >();
+
+        // @ts-expect-error not one of the events
+        preload.addEventListener("loaded", () => {});
+        // @ts-expect-error the progress is a number
+        preload.addEventListener("progress", (progress: string) => progress);
     });
 });

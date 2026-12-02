@@ -6,6 +6,9 @@
 
 ## Added
 
+- `Preload.load()` and `loadManifest()` return a promise, which resolves once their files are done with the ids that were loaded and the ones that failed (`const { failed_ids } = await preload.loadManifest(manifest)`), and they can be canceled with an `AbortSignal` (the `signal` option): the files that are still loading (or being decoded) fail with an `abort` event, and the promise rejects with the signal's reason.
+- `Preload.unload(id)` removes a loaded file so it can be garbage collected (and revokes the object url that an audio plays from).
+- `Preload`'s events and `get<T>()` are typed (`PreloadEvents` has the data of each event).
 - `EventDispatcher` takes an event map, with the data that each event sends to its listeners (`EventDispatcher<{ hit: { damage: number }; destroyed: void }>`), so the listeners' data and `dispatchEvent()` are typed. A union of the event types still works, with data that isn't typed.
 - `EventDispatcher.addEventListener()` has the `once` and `signal` options.
 - `sleep`, `retry`, and `pollUntil` can be canceled with an `AbortSignal` (the `signal` option): they reject with its reason right away (an `AbortError` by default), without waiting for a delay or an attempt/check that is still running.
@@ -17,6 +20,9 @@
 - ❗ `MouseButton`, `DialogPosition`, and `DialogButtons` are objects (`as const`) instead of TypeScript enums, with the same values, so a bundler can leave them out when they're not used. They don't map the values back to the names anymore (`DialogPosition[0]`).
 - ❗ `EventDispatcher.addEventListener()` returns a function that removes the listener (instead of whether it was added).
 - ❗ A listener that throws no longer stops the `EventDispatcher` from calling the others: like with the DOM events, the error is reported (with `reportError`, or thrown from a microtask where there's none, like in Node) instead of thrown from `dispatchEvent()`.
+- ❗ The third argument of `Preload.load()` is now the options (`{ type, signal }`) instead of the type.
+- ❗ `Preload.load()`/`loadManifest()` reject for an invalid url or file type (instead of throwing).
+- ❗ `Preload.get()` gets the files that were loaded with the `saveGlobal` option as well (it returned `undefined` for them), and returns `undefined` for an id that wasn't loaded. The `PreloadData` type was removed, and `PreloadEvent` is the keys of `PreloadEvents`.
 - The package has the `sideEffects` field (only the stylesheets have side effects), so a bundler can leave out what isn't used.
 - ❗ `pollUntil` gives the `check` an `AbortSignal` that aborts when it gives up on it (when the time runs out, or the `signal` option aborts), so a request that hangs can be canceled. A `check` function with parameters of its own now gets the signal as its first one, wrap it in an arrow function to keep it as it was (`() => isReady()`).
 - ❗ `Preload` now recognizes more image (`gif`, `webp`, `avif`, `svg`, `bmp`, `ico`) and audio (`oga`, `opus` as `audio_ogg`, and a new `audio` type for `wav`, `m4a`, `aac`, `flac`, `weba`) extensions, which were loaded as text. To keep loading one of them as text (the markup of an `svg` file, for example), give it the `text` type.
@@ -31,7 +37,7 @@
 
 - `weightedPick` (and the `seededRandom` one) no longer returns `undefined` when the rounding of the weights leaves a bit of the roll, with `Infinity` weights, or with weights that add up past the largest number. The `seededRandom` results for a seed are unchanged.
 - `Preload` dispatches the `complete` event for an empty manifest (it never came).
-- `Preload.load()`/`loadManifest()` throw for an invalid url or file type without counting any of the files (the `complete` event never came, and the rest of the manifest wasn't loaded).
+- `Preload.load()`/`loadManifest()` fail for an invalid url or file type without counting any of the files (the `complete` event never came, and the rest of the manifest wasn't loaded).
 - `round` rounds the number as it's written (`round(1.005, 2)` is `1.01`, it was `1`), and works with very large/small numbers.
 - `numberOfDigits` counts the digits of very large/small numbers as written in full (`1e21` has 22, it was 5).
 - `getRandomInt`, `getSeveralRandomInts`, and `seededRandom().int()` only return integers when the limits aren't integers.
