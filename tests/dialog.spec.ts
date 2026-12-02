@@ -76,9 +76,8 @@ test.describe("Dialog", () => {
         await page.keyboard.press("Enter");
         await expect(page.locator(".dialog")).toBeVisible();
 
-        // the focus moved into the dialog, so 'space' doesn't activate the button that opened it (regression: it opened another dialog)
-        await page.keyboard.press("Space");
-        await expect(page.locator(".dialog")).toHaveCount(1);
+        // the focus moved into the dialog (to its button), so the keys don't reach the button that opened it (regression: 'space' opened another dialog)
+        await expect(page.locator(".dialogButton")).toBeFocused();
 
         // the page behind it is inert, so it can't take the focus
         await opener.focus();
@@ -95,21 +94,24 @@ test.describe("Dialog", () => {
         const dialog = page.locator(".dialog");
         await expect(dialog).toBeVisible();
 
-        // These values come only from dialog.css — an unstyled <div> would be
-        // position:static / z-index:auto, and the title would not be bold. So
-        // if the stylesheet failed to load, these assertions fail.
-        await expect(dialog).toHaveCSS("position", "fixed");
+        // These values come only from dialog.css (the browser's own style of a
+        // <dialog> has no z-index, an 'auto' margin, and the title would not be
+        // bold). So if the stylesheet failed to load, these assertions fail.
         await expect(dialog).toHaveCSS("z-index", "101");
+        await expect(dialog).toHaveCSS("margin", "0px");
+        await expect(dialog).toHaveCSS("display", "flex");
         await expect(page.locator(".dialogTitle")).toHaveCSS(
             "font-weight",
             "700"
         );
 
-        // blurs the page behind the modal (regression: it blurred the overlay itself, which had no visible effect)
-        await expect(page.locator(".dialogOverlay")).toHaveCSS(
-            "backdrop-filter",
-            "blur(5px)"
-        );
+        // blurs the page behind the modal
+        expect(
+            await dialog.evaluate(
+                (element) =>
+                    getComputedStyle(element, "::backdrop").backdropFilter
+            )
+        ).toBe("blur(5px)");
 
         // the line above the buttons
         await expect(page.locator(".dialog hr")).toBeVisible();
@@ -122,8 +124,10 @@ test.describe("Dialog", () => {
 
         const dialog = page.getByRole("dialog", { name: "A Dialog" });
         await expect(dialog).toBeVisible();
-        await expect(dialog).toHaveAttribute("aria-modal", "true");
         await expect(dialog).toHaveAccessibleDescription("Hi.");
+        expect(
+            await dialog.evaluate((element) => element.matches(":modal"))
+        ).toBe(true);
     });
 
     test("Should keep a long body within the window, where it scrolls (regression: the rest of the dialog was out of reach).", async ({
@@ -168,7 +172,7 @@ test.describe("Dialog", () => {
             current.close();`
         );
         await expect(
-            page.getByRole("dialog", { name: "Step 2" })
+            page.getByRole("dialog", { name: "Step 2" }).getByRole("button")
         ).toBeFocused();
 
         // the page stays inert behind the remaining dialog
@@ -178,5 +182,81 @@ test.describe("Dialog", () => {
         await page.keyboard.press("Escape");
         await expect(page.locator(".dialog")).toHaveCount(0);
         await expect(opener).toBeFocused();
+    });
+    test("Should close when clicking the backdrop (with 'closeOnOverlay'), but not the dialog itself.", async ({
+        page,
+    }) => {
+        await withDialog(
+            page,
+            `new Dialog({ title: "Backdrop", body: "Click outside.", closeOnOverlay: true }).open();`
+        );
+        const dialog = page.getByRole("dialog", { name: "Backdrop" });
+        await expect(dialog).toBeVisible();
+
+        await dialog.click({ position: { x: 2, y: 2 } }); // its padding
+        await page.locator(".dialogBody").click();
+        await expect(dialog).toBeVisible();
+
+        await page.mouse.click(5, 5);
+        await expect(dialog).toHaveCount(0);
+    });
+
+    test("Should show a non-modal dialog without taking the focus, or making the page inert.", async ({
+        page,
+    }) => {
+        const opener = page.locator("#OpenDialog");
+        await opener.focus();
+        await page.keyboard.press("Enter");
+
+        const dialog = page.getByRole("dialog", { name: "Non-modal dialog" });
+        await expect(dialog).toBeVisible();
+        await expect(opener).toBeFocused();
+        expect(
+            await dialog.evaluate((element) => element.matches(":modal"))
+        ).toBe(false);
+
+        // the page still works
+        await page.locator("#OpenModalDialog").focus();
+        await expect(page.locator("#OpenModalDialog")).toBeFocused();
+    });
+
+    test("Should resolve 'Dialog.confirm()' with the answer.", async ({
+        page,
+    }) => {
+        const answer = (action: "ok" | "cancel" | "escape") =>
+            page.evaluate(async (action) => {
+                const devBuild = "/build/index.js";
+                const { Dialog } = await import(devBuild);
+                const answer = Dialog.confirm({
+                    title: "Delete",
+                    body: "Delete the file?",
+                    okText: "Delete",
+                });
+                const buttons =
+                    document.querySelectorAll<HTMLElement>(".dialogButton");
+
+                if (action === "ok") {
+                    buttons[0].click();
+                } else if (action === "cancel") {
+                    buttons[1].click();
+                }
+
+                return answer;
+            }, action);
+
+        expect(await answer("ok")).toBe(true);
+        expect(await answer("cancel")).toBe(false);
+
+        const escaped = answer("escape");
+        await expect(
+            page.getByRole("dialog", { name: "Delete" })
+        ).toBeVisible();
+        // the focus is on its first button, 'Delete'
+        await expect(
+            page.getByRole("button", { name: "Delete" })
+        ).toBeFocused();
+        await page.keyboard.press("Escape");
+        expect(await escaped).toBe(false);
+        await expect(page.locator(".dialog")).toHaveCount(0);
     });
 });

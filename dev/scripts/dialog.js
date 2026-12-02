@@ -9,6 +9,7 @@ window.onload = function () {
     dialogWithStyling();
     dialogOverlayClose();
     dialogWithCustomButtons();
+    dialogConfirm();
 };
 
 function dialogModal() {
@@ -143,5 +144,19 @@ function dialogWithCustomButtons() {
             buttons: [button1, button2],
         });
         dialog.open();
+    };
+}
+
+function dialogConfirm() {
+    const button = document.getElementById("OpenConfirmDialog");
+    const answer = document.getElementById("ConfirmAnswer");
+
+    button.onclick = async () => {
+        const confirmed = await Dialog.confirm({
+            title: "Confirm",
+            body: "Do you want to continue?",
+            okText: "Continue",
+        });
+        answer.textContent = confirmed ? "Continue" : "Cancel";
     };
 }

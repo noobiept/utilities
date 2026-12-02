@@ -30,50 +30,54 @@ export interface DialogArgs {
     body: string | HTMLElement; // same as 'title', a string is set as plain text
     onClose?: () => void;
     modal?: boolean;
-    closeOnOverlay?: boolean; // close the dialog when clicking on the overlay
+    closeOnOverlay?: boolean; // close a modal dialog when clicking outside of it (on its backdrop)
     buttons?: DialogButtonsArg; // either one of the included options or pass your own buttons implementation (by default the 'ok' button is included)
     position?: DialogPosition;
 }
 
-// the modal dialogs that are opened, the last one is on top (and it's the only one that reacts to the keyboard shortcuts)
+export interface DialogAlertArgs {
+    title: string | HTMLElement;
+    body: string | HTMLElement;
+    okText?: string; // "Ok" by default
+    position?: DialogPosition;
+}
+
+export interface DialogConfirmArgs extends DialogAlertArgs {
+    cancelText?: string; // "Cancel" by default
+}
+
+// the modal dialogs that are opened, the last one is on top
 const OPENED_MODALS: Dialog[] = [];
 
 // to give each dialog's title/body a unique id (which the dialog points to, for its accessible name/description)
 let DIALOG_COUNT = 0;
 
 /**
- * Whether the element does something itself on the 'enter' key (activates a button/link/summary, submits a form, adds a new line, etc).
+ * A button of the dialog.
  */
-function handlesEnter(element: EventTarget) {
-    if (!(element instanceof HTMLElement)) {
-        return false;
-    }
+function createButton(text: string, onClick: () => void) {
+    const button = document.createElement("button");
 
-    if (element.isContentEditable) {
-        return true;
-    }
+    button.type = "button"; // so it doesn't submit a form that the dialog is in
+    button.className = "dialogButton";
+    button.textContent = text;
+    button.addEventListener("click", onClick);
 
-    // the input buttons are activated, and the other inputs only submit their form (without a form, the key does nothing there)
-    if (element instanceof HTMLInputElement) {
-        return (
-            ["button", "submit", "reset", "image"].includes(element.type) ||
-            element.form !== null
-        );
-    }
-
-    return element.matches("button, a[href], select, textarea, summary");
+    return button;
 }
 
 /**
- * Whether the event comes from the page behind a modal dialog (which is inert while the dialog is opened).
+ * Whether the point is outside of the element's box.
  */
-function isBehindModal(event: Event) {
-    return event
-        .composedPath()
-        .some(
-            (target) =>
-                target instanceof Element && target.hasAttribute("inert")
-        );
+function isOutside(element: Element, event: MouseEvent) {
+    const box = element.getBoundingClientRect();
+
+    return (
+        event.clientX < box.left ||
+        event.clientX > box.right ||
+        event.clientY < box.top ||
+        event.clientY > box.bottom
+    );
 }
 
 /**
@@ -88,59 +92,110 @@ function isBehindModal(event: Event) {
  *     });
  *     dialog.open();
  *
+ * Or wait for the answer with `Dialog.alert()` and `Dialog.confirm()`:
+ *
+ *     if (await Dialog.confirm({ title: 'Delete', body: 'Delete the file?' })) {
+ *         // (...)
+ *     }
+ *
+ * It's a `<dialog>` element. A modal dialog is opened with `showModal()`, so the browser takes care of what is behind it (it's inert, and the dialog's `::backdrop` covers it), moves the focus into the dialog (to its first control, or the dialog itself), gives the focus back once it's closed, and closes it on the 'escape' key.
+ * A non-modal dialog is shown without taking the focus.
+ * For assistive technologies, it's named after its title and described by its body.
+ *
  * There's some basic styling available, that you can import in case there's no need for custom styling (may require to setup a css/style loader on your build configuration).
  *
  *     import "@drk4/utilities/dialog.css";
- *
- * For assistive technologies, the dialog has the `dialog` role (and `aria-modal` when it's modal), named after its title and described by its body.
  */
 export class Dialog {
-    readonly container: HTMLElement;
+    readonly container: HTMLDialogElement;
     readonly title: HTMLElement;
     readonly body: HTMLElement;
     readonly buttons?: HTMLElement;
-    private overlay?: HTMLElement;
-    private onClose?: () => void;
-    private keyboardShortcuts?: {
-        markKeyDown: (event: KeyboardEvent) => void;
-        keyDown: (event: KeyboardEvent) => void;
-        keyUp: (event: KeyboardEvent) => void;
-    };
-    private pressedKey?: string; // shortcut key that was pressed while the dialog was opened (and not released yet)
-    private keyDownsWhileOpened = new WeakSet<Event>(); // the 'keydown' events that started after the dialog was opened
-    private inertElements: Element[] = []; // the elements behind the modal dialog that it made inert
-    private previousFocus?: HTMLElement; // the element that had the focus before the modal dialog was opened
-    private opened: boolean;
+    private readonly modal: boolean;
+    private readonly onClose?: () => void;
+    private previousFocus?: HTMLElement; // where to give the focus back to, once the modal dialog is closed
+    private opened = false;
+
+    /**
+     * Open a dialog with an 'ok' button.
+     *
+     * @return Resolves once the dialog is closed.
+     */
+    static alert(args: DialogAlertArgs) {
+        return new Promise<void>((resolve) => {
+            const dialog: Dialog = new Dialog({
+                title: args.title,
+                body: args.body,
+                position: args.position,
+                buttons: [
+                    createButton(args.okText ?? "Ok", () => dialog.close()),
+                ],
+                onClose: resolve,
+            });
+            dialog.open();
+        });
+    }
+
+    /**
+     * Open a dialog with an 'ok' and a 'cancel' button.
+     *
+     * @return Resolves with `true` when it's closed with the 'ok' button, or `false` otherwise (the 'cancel' button, or the 'escape' key).
+     */
+    static confirm(args: DialogConfirmArgs) {
+        return new Promise<boolean>((resolve) => {
+            let confirmed = false;
+            const ok = createButton(args.okText ?? "Ok", () => {
+                confirmed = true;
+                dialog.close();
+            });
+            const cancel = createButton(args.cancelText ?? "Cancel", () =>
+                dialog.close()
+            );
+            const dialog: Dialog = new Dialog({
+                title: args.title,
+                body: args.body,
+                position: args.position,
+                buttons: [ok, cancel],
+                onClose: () => resolve(confirmed),
+            });
+            dialog.open();
+        });
+    }
 
     constructor(args: DialogArgs) {
         this.onClose = args.onClose;
+        this.modal = args.modal !== false;
 
         const elements = this.createContainer(args);
 
         this.container = elements.container;
         this.title = elements.title;
         this.body = elements.body;
-        this.opened = false;
         this.buttons = this.createButtonsList(elements.container, args.buttons);
 
         this.setTitle(args.title);
         this.setBody(args.body);
 
-        // if its not modal, then it doesn't have an overlay and the keyboard shortcuts
-        if (args.modal !== false) {
-            this.overlay = this.createOverlay(args.closeOnOverlay);
-            this.keyboardShortcuts = this.setupKeyboardShortcuts();
+        // the 'escape' key (closes it here, so it's the same as the other ways to close it)
+        this.container.addEventListener("cancel", (event) => {
+            event.preventDefault();
+            this.close();
+        });
 
-            // so it can take the focus when opened
-            this.container.tabIndex = -1;
+        // closed by the browser instead (a form with the 'dialog' method, or the 'escape' key when it doesn't let the 'cancel' event stop it), unless it's from before the dialog was opened again
+        this.container.addEventListener("close", () => {
+            if (this.opened && !this.container.open) {
+                this.close();
+            }
+        });
 
-            // the assistive technologies leave the page behind it alone (it's inert while opened)
-            this.container.setAttribute("aria-modal", "true");
+        if (this.modal && args.closeOnOverlay) {
+            this.closeOnBackdrop();
         }
     }
 
     private createContainer(args: DialogArgs) {
-        const container = document.createElement("div");
+        const container = document.createElement("dialog");
         const title = document.createElement("div");
         const body = document.createElement("div");
 
@@ -149,11 +204,10 @@ export class Dialog {
 
         container.className = "dialog";
 
-        // announced as a dialog, named after its title and described by its body (regression: it was announced as a plain group of text)
+        // named after its title and described by its body
         const id = ++DIALOG_COUNT;
         title.id = `dialog-${id}-title`;
         body.id = `dialog-${id}-body`;
-        container.setAttribute("role", "dialog");
         container.setAttribute("aria-labelledby", title.id);
         container.setAttribute("aria-describedby", body.id);
 
@@ -181,223 +235,50 @@ export class Dialog {
 
     private createButtonsList(
         container: HTMLElement,
-        buttonsArg?: DialogButtonsArg
+        buttonsArg: DialogButtonsArg = DialogButtons.ok
     ) {
         if (buttonsArg === DialogButtons.none) {
             return;
         }
 
-        if (typeof buttonsArg === "undefined") {
-            buttonsArg = DialogButtons.ok;
+        const buttons = document.createElement("div");
+        buttons.className = "dialogButtons";
+
+        if (Array.isArray(buttonsArg)) {
+            buttons.append(...buttonsArg);
+        } else {
+            buttons.appendChild(createButton("Ok", () => this.close()));
         }
 
-        const horizontalRule = this.createHorizontalRule();
-        const buttons = this.createButtons(buttonsArg);
-
-        container.appendChild(horizontalRule);
+        container.appendChild(document.createElement("hr"));
         container.appendChild(buttons);
 
         return buttons;
     }
 
-    private createHorizontalRule() {
-        const horizontalRule = document.createElement("hr");
-        return horizontalRule;
-    }
-
-    private createButtons(info: DialogButtons | HTMLElement[]) {
-        const buttons = document.createElement("div");
-        buttons.className = "dialogButtons";
-
-        if (Array.isArray(info)) {
-            info.forEach((button) => buttons.appendChild(button));
-        } else if (info === DialogButtons.ok) {
-            const ok = document.createElement("button");
-
-            ok.className = "dialogButton";
-            ok.innerText = "Ok";
-            ok.onclick = () => {
-                this.close();
-            };
-
-            buttons.appendChild(ok);
-        }
-
-        return buttons;
-    }
-
-    private createOverlay(closeOnOverlay?: boolean) {
-        const overlay = document.createElement("div");
-        overlay.className = "dialogOverlay";
-
-        if (closeOnOverlay) {
-            overlay.onclick = () => {
-                this.close();
-            };
-        }
-
-        return overlay;
-    }
-
-    private setupKeyboardShortcuts() {
-        // listens on the capture phase of the window (the first stop of an event), so it misses the key press that opened the dialog, which was already past it
-        const markKeyDown = (event: KeyboardEvent) => {
-            this.keyDownsWhileOpened.add(event);
-        };
-
-        const keyDown = (event: KeyboardEvent) => {
-            // ignore the key press that opened the dialog (when opened from a 'keydown' listener on an element, the event still bubbles up to the document afterwards)
-            if (!this.keyDownsWhileOpened.has(event)) {
-                return;
-            }
-
-            // only the dialog on top reacts, otherwise a single key press would close all the opened dialogs
-            if (!this.isOnTop()) {
-                return;
-            }
-
-            // something else already took care of the key (a widget in the dialog, or an input method that is composing text, where 229 is for Safari)
-            if (
-                event.defaultPrevented ||
-                event.isComposing ||
-                event.keyCode === 229
-            ) {
-                // and if the release of an earlier press of this key got lost (the window lost the focus, for example), this release doesn't close the dialog either
-                if (event.key === this.pressedKey) {
-                    this.pressedKey = undefined;
-                }
-
-                return;
-            }
-
-            switch (event.key) {
-                case "Escape":
-                    this.pressedKey = event.key;
-                    break;
-
-                case "Enter":
-                    // leave it to the controls that handle the 'enter' key themselves (in the dialog, or in something opened on top of it, like a popup), but not to the ones in the page behind it
-                    // the first target of the path is the element where it started, the event's 'target' is the host element when it comes from a shadow DOM
-                    if (
-                        handlesEnter(event.composedPath()[0]) &&
-                        !isBehindModal(event)
-                    ) {
-                        return;
-                    }
-
-                    // the key is for the dialog, so it doesn't do anything else
-                    event.preventDefault();
-                    this.pressedKey = event.key;
-                    break;
-            }
-        };
-
-        // only close on the release of a key that was pressed while the dialog was opened, otherwise releasing the key that opened the dialog would close it right away
-        const keyUp = (event: KeyboardEvent) => {
-            if (event.key === this.pressedKey) {
-                this.pressedKey = undefined;
-
-                // unless another dialog was opened on top of this one in the meantime
-                if (this.isOnTop()) {
-                    this.close();
-                }
-            }
-        };
-
-        return { markKeyDown, keyDown, keyUp };
-    }
-
-    private isOnTop() {
-        return OPENED_MODALS[OPENED_MODALS.length - 1] === this;
-    }
-
     /**
-     * A modal dialog takes over the page: the page behind it is made inert (it can't take the focus, or be clicked), the focus moves into the dialog, and it reacts to the keyboard shortcuts.
+     * A click on the backdrop (which is outside of the dialog's box, but its target is the dialog) closes it.
+     * Only when the press started there as well, so selecting some text in the dialog that ends outside of it doesn't close it.
      */
-    private addModal() {
-        if (!this.keyboardShortcuts) {
-            return;
-        }
+    private closeOnBackdrop() {
+        let pressedOutside = false;
 
-        this.pressedKey = undefined;
-        this.keyDownsWhileOpened = new WeakSet();
-        OPENED_MODALS.push(this);
-        window.addEventListener("keydown", this.keyboardShortcuts.markKeyDown, {
-            capture: true,
+        this.container.addEventListener("pointerdown", (event) => {
+            pressedOutside =
+                event.target === this.container &&
+                isOutside(this.container, event);
         });
-        document.addEventListener("keydown", this.keyboardShortcuts.keyDown);
-        document.addEventListener("keyup", this.keyboardShortcuts.keyUp);
-
-        const focused = document.activeElement;
-        this.previousFocus =
-            focused instanceof HTMLElement && focused !== document.body
-                ? focused
-                : undefined;
-
-        // only what is in the page right now, so what opens on top of the dialog later (like a popup) still works, and the elements that were already inert are left alone
-        for (const element of document.body.children) {
+        this.container.addEventListener("click", (event) => {
             if (
-                element !== this.overlay &&
-                element !== this.container &&
-                !element.hasAttribute("inert")
+                pressedOutside &&
+                event.target === this.container &&
+                isOutside(this.container, event)
             ) {
-                element.setAttribute("inert", "");
-                this.inertElements.push(element);
+                this.close();
             }
-        }
 
-        this.container.focus({ preventScroll: true });
-    }
-
-    private removeModal() {
-        if (!this.keyboardShortcuts) {
-            return;
-        }
-
-        // it's not on the list if the opening failed half way
-        const index = OPENED_MODALS.indexOf(this);
-        if (index !== -1) {
-            OPENED_MODALS.splice(index, 1);
-        }
-
-        window.removeEventListener(
-            "keydown",
-            this.keyboardShortcuts.markKeyDown,
-            { capture: true }
-        );
-        document.removeEventListener("keydown", this.keyboardShortcuts.keyDown);
-        document.removeEventListener("keyup", this.keyboardShortcuts.keyUp);
-
-        // with another modal dialog still opened on top of this one, the page stays inert until that one closes as well
-        const above = index !== -1 ? OPENED_MODALS[index] : undefined;
-
-        if (above) {
-            above.inertElements.push(...this.inertElements);
-
-            // the one above can't give the focus back into this dialog (like a wizard, where the next step opens before the current one closes), so it gives it back to where this one would have
-            if (
-                above.previousFocus === undefined ||
-                this.container.contains(above.previousFocus)
-            ) {
-                above.previousFocus = this.previousFocus;
-            }
-        } else {
-            this.inertElements.forEach((element) =>
-                element.removeAttribute("inert")
-            );
-        }
-        this.inertElements = [];
-
-        // give the focus back (unless it already went somewhere else)
-        const focused = document.activeElement;
-
-        if (
-            this.previousFocus?.isConnected &&
-            (focused === null || focused === document.body)
-        ) {
-            this.previousFocus.focus({ preventScroll: true });
-        }
-        this.previousFocus = undefined;
+            pressedOutside = false;
+        });
     }
 
     /**
@@ -408,24 +289,32 @@ export class Dialog {
             return;
         }
 
-        // a modal dialog that was opened on top of this one before might have left it inert
-        this.overlay?.removeAttribute("inert");
-        this.container.removeAttribute("inert");
+        const focused = document.activeElement;
 
-        if (this.overlay) {
-            document.body.appendChild(this.overlay);
-        }
+        // it's only opened once it's shown, so it can be opened again if this fails
+        document.body.appendChild(this.container);
 
-        // it's only opened once it's in the page, so it can be opened again if this fails
-        try {
-            document.body.appendChild(this.container);
-        } catch (error) {
-            this.overlay?.remove();
-            throw error;
+        // a non-modal dialog is shown without taking the focus (which 'show()' does), and without the 'showModal()' support (like jsdom) a modal one is just shown as well
+        if (this.modal && typeof this.container.showModal === "function") {
+            try {
+                this.container.showModal();
+            } catch (error) {
+                this.container.remove();
+                throw error;
+            }
+        } else {
+            this.container.setAttribute("open", "");
         }
 
         this.opened = true;
-        this.addModal();
+
+        if (this.modal) {
+            this.previousFocus =
+                focused instanceof HTMLElement && focused !== document.body
+                    ? focused
+                    : undefined;
+            OPENED_MODALS.push(this);
+        }
     }
 
     /**
@@ -437,17 +326,51 @@ export class Dialog {
         }
         this.opened = false;
 
-        // remove the html elements (doesn't throw if something else already took them out of the page)
-        this.overlay?.remove();
+        // the browser gives the focus back to where it was before the modal dialog was opened
+        if (typeof this.container.close === "function") {
+            this.container.close();
+        } else {
+            this.container.removeAttribute("open");
+        }
+
+        // doesn't throw if something else already took it out of the page
         this.container.remove();
 
-        // clean up the event listeners, and give the page back
-        this.removeModal();
-
-        // call the given callback
-        if (this.onClose) {
-            this.onClose();
+        if (this.modal) {
+            this.removeModal();
         }
+
+        this.onClose?.();
+    }
+
+    /**
+     * The browser can't give the focus back when that element was in a dialog that was closed in the meantime (like a wizard, where the next step opens before the current one closes), then it's given back to where it was before that one opened.
+     */
+    private removeModal() {
+        const index = OPENED_MODALS.indexOf(this);
+        OPENED_MODALS.splice(index, 1);
+
+        // the dialog that was opened on top of this one, gives the focus back to where this one would have
+        const above = OPENED_MODALS[index];
+
+        if (
+            above &&
+            (above.previousFocus === undefined ||
+                this.container.contains(above.previousFocus))
+        ) {
+            above.previousFocus = this.previousFocus;
+        }
+
+        // unless it already went somewhere else
+        const focused = document.activeElement;
+
+        if (
+            this.previousFocus?.isConnected &&
+            (focused === null || focused === document.body)
+        ) {
+            this.previousFocus.focus({ preventScroll: true });
+        }
+        this.previousFocus = undefined;
     }
 
     /**
@@ -473,12 +396,7 @@ export class Dialog {
      * A string is set as plain text — pass an `HTMLElement` if you need HTML content.
      */
     setTitle(content: string | HTMLElement) {
-        if (content instanceof HTMLElement) {
-            this.title.textContent = "";
-            this.title.appendChild(content);
-        } else {
-            this.title.textContent = content;
-        }
+        this.title.replaceChildren(content);
     }
 
     /**
@@ -486,11 +404,6 @@ export class Dialog {
      * A string is set as plain text — pass an `HTMLElement` if you need HTML content.
      */
     setBody(content: string | HTMLElement) {
-        if (content instanceof HTMLElement) {
-            this.body.textContent = "";
-            this.body.appendChild(content);
-        } else {
-            this.body.textContent = content;
-        }
+        this.body.replaceChildren(content);
     }
 }

@@ -1,34 +1,37 @@
-.dialogOverlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
+/* covers the page behind a modal dialog */
+.dialog::backdrop {
     background-color: rgba(0, 0, 0, 0.5);
     backdrop-filter: blur(5px);
-    z-index: 100;
 }
 
 .dialog {
     position: fixed;
+    /* the browser's own placement (with an 'auto' margin), the position classes below place it instead */
+    inset: auto;
+    margin: 0;
     color: black;
     background-color: white;
     padding: 4px;
     min-width: 200px;
     border: 1px solid rgba(0, 0, 0, 0.2);
     border-radius: 5px;
+    /* a modal dialog is above everything else already (in the top layer), a non-modal one isn't */
     z-index: 101;
 
     /* it stays within the window, a long body scrolls instead (with the title and the buttons still in view) */
     box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
     max-width: 100vw;
     max-height: 100vh;
     max-height: 100dvh;
 }
 
-/* a modal dialog takes the focus when opened, it's not a control so it doesn't need the outline */
+/* only when opened, otherwise it would show a closed dialog */
+.dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+/* a modal dialog without any control takes the focus itself, it's not a control so it doesn't need the outline */
 .dialog:focus {
     outline: none;
 }

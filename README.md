@@ -153,6 +153,11 @@ const dialog = new Dialog({
     body,
 });
 dialog.open();
+
+// or wait for the answer
+if (await Dialog.confirm({ title: "Restart", body: "Start a new game?" })) {
+    restart();
+}
 ```
 
 ```ts
