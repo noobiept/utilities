@@ -1,4 +1,11 @@
-import { shuffle } from "../array/array.js";
+import {
+    pickNWith,
+    pickOneWith,
+    randomFloat,
+    randomInt,
+    shuffleWith,
+    weightedPickWith,
+} from "./random_source.js";
 
 // ---------- Random Utilities ---------- //
 
@@ -6,12 +13,7 @@ import { shuffle } from "../array/array.js";
  * Returns a random element from the given array, or `undefined` if the array is empty.
  */
 export function pickOne<T>(array: readonly T[]): T | undefined {
-    if (array.length === 0) {
-        return undefined;
-    }
-
-    const index = Math.floor(Math.random() * array.length);
-    return array[index];
+    return pickOneWith(Math.random, array);
 }
 
 /**
@@ -20,59 +22,22 @@ export function pickOne<T>(array: readonly T[]): T | undefined {
  * If `n` is less than 1, an empty array is returned.
  */
 export function pickN<T>(array: readonly T[], n: number): T[] {
-    if (n < 1 || array.length === 0) {
-        return [];
-    }
-
-    const copy = array.slice();
-    shuffle(copy);
-
-    if (n >= copy.length) {
-        return copy;
-    }
-
-    return copy.slice(0, n);
+    return pickNWith(Math.random, array, n);
 }
 
 /**
  * Returns a random item picked according to the given weights.
  * `items` and `weights` are matched by index — higher weight means more likely.
  *
- * Negative weights are treated as 0. If the lengths differ, the shorter one wins.
+ * Negative (and `NaN`) weights are treated as 0. An `Infinity` weight wins over the finite ones (the pick is between the items with an `Infinity` weight).
+ * If the lengths differ, the shorter one wins.
  * Returns `undefined` if there's nothing to pick from or the total weight is 0.
  */
 export function weightedPick<T>(
     items: readonly T[],
     weights: readonly number[]
 ): T | undefined {
-    const length = Math.min(items.length, weights.length);
-
-    if (length === 0) {
-        return undefined;
-    }
-
-    let total = 0;
-    for (let i = 0; i < length; i++) {
-        if (weights[i] > 0) {
-            total += weights[i];
-        }
-    }
-
-    if (total === 0) {
-        return undefined;
-    }
-
-    let roll = Math.random() * total;
-    for (let i = 0; i < length; i++) {
-        if (weights[i] > 0) {
-            roll -= weights[i];
-            if (roll < 0) {
-                return items[i];
-            }
-        }
-    }
-
-    return undefined;
+    return weightedPickWith(Math.random, items, weights);
 }
 
 /**
@@ -81,100 +46,20 @@ export function weightedPick<T>(
  *
  * Uses mulberry32 internally — fast, small, and good enough for games, tests, and
  * procedural generation. Not suitable for cryptography.
+ * The seed is used as a 32-bit unsigned integer (a fraction is dropped).
  */
 export function seededRandom(seed: number) {
     const next = mulberry32(seed);
 
-    function float(min: number, max: number) {
-        if (min > max) {
-            min = max;
-        }
-        return next() * (max - min) + min;
-    }
-
-    function int(min: number, max: number) {
-        if (min > max) {
-            min = max;
-        }
-        return Math.floor(next() * (max - min + 1)) + min;
-    }
-
-    function pickOne<T>(array: readonly T[]): T | undefined {
-        if (array.length === 0) {
-            return undefined;
-        }
-        return array[Math.floor(next() * array.length)];
-    }
-
-    function shuffleInPlace<T>(array: T[]): T[] {
-        let currentIndex = array.length;
-        while (currentIndex !== 0) {
-            const randomIndex = Math.floor(next() * currentIndex);
-            currentIndex--;
-
-            const temp = array[currentIndex];
-            array[currentIndex] = array[randomIndex];
-            array[randomIndex] = temp;
-        }
-        return array;
-    }
-
-    function pickN<T>(array: readonly T[], n: number): T[] {
-        if (n < 1 || array.length === 0) {
-            return [];
-        }
-
-        const copy = array.slice();
-        shuffleInPlace(copy);
-
-        if (n >= copy.length) {
-            return copy;
-        }
-        return copy.slice(0, n);
-    }
-
-    function weightedPick<T>(
-        items: readonly T[],
-        weights: readonly number[]
-    ): T | undefined {
-        const length = Math.min(items.length, weights.length);
-
-        if (length === 0) {
-            return undefined;
-        }
-
-        let total = 0;
-        for (let i = 0; i < length; i++) {
-            if (weights[i] > 0) {
-                total += weights[i];
-            }
-        }
-
-        if (total === 0) {
-            return undefined;
-        }
-
-        let roll = next() * total;
-        for (let i = 0; i < length; i++) {
-            if (weights[i] > 0) {
-                roll -= weights[i];
-                if (roll < 0) {
-                    return items[i];
-                }
-            }
-        }
-
-        return undefined;
-    }
-
     return {
         next,
-        float,
-        int,
-        pickOne,
-        pickN,
-        weightedPick,
-        shuffle: shuffleInPlace,
+        float: (min: number, max: number) => randomFloat(next, min, max),
+        int: (min: number, max: number) => randomInt(next, min, max),
+        pickOne: <T>(array: readonly T[]) => pickOneWith(next, array),
+        pickN: <T>(array: readonly T[], n: number) => pickNWith(next, array, n),
+        weightedPick: <T>(items: readonly T[], weights: readonly number[]) =>
+            weightedPickWith(next, items, weights),
+        shuffle: <T>(array: T[]) => shuffleWith(next, array),
     };
 }
 

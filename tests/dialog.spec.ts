@@ -1,4 +1,17 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+/**
+ * Run `callback` on the page with the dev build's `Dialog` class (the same module the dev page uses).
+ */
+async function withDialog(page: Page, callback: string) {
+    await page.evaluate(async (callback) => {
+        // in a variable, since it's not a module the editor can resolve
+        const devBuild = "/build/index.js";
+        const { Dialog } = await import(devBuild);
+
+        new Function("Dialog", callback)(Dialog);
+    }, callback);
+}
 
 test.describe("Dialog", () => {
     test.beforeEach(async ({ page }) => {
@@ -95,5 +108,73 @@ test.describe("Dialog", () => {
             "backdrop-filter",
             "blur(5px)"
         );
+
+        // the line above the buttons
+        await expect(page.locator(".dialog hr")).toBeVisible();
+    });
+
+    test("Should be announced as a dialog, named after its title and described by its body.", async ({
+        page,
+    }) => {
+        await page.locator("#OpenModalDialog").click();
+
+        const dialog = page.getByRole("dialog", { name: "A Dialog" });
+        await expect(dialog).toBeVisible();
+        await expect(dialog).toHaveAttribute("aria-modal", "true");
+        await expect(dialog).toHaveAccessibleDescription("Hi.");
+    });
+
+    test("Should keep a long body within the window, where it scrolls (regression: the rest of the dialog was out of reach).", async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 400, height: 300 });
+        await withDialog(
+            page,
+            `const body = document.createElement("div");
+            body.style.height = "2000px";
+            body.textContent = "A long body.";
+            new Dialog({ title: "Long", body }).open();`
+        );
+
+        await expect(page.getByRole("dialog", { name: "Long" })).toBeInViewport(
+            { ratio: 1 }
+        );
+        await expect(page.locator(".dialogButton")).toBeInViewport({
+            ratio: 1,
+        });
+
+        const body = page.locator(".dialogBody");
+        expect(
+            await body.evaluate(
+                (element) => element.scrollHeight > element.clientHeight
+            )
+        ).toBe(true);
+    });
+
+    test("Should give the focus back through stacked modal dialogs, like a wizard's steps.", async ({
+        page,
+    }) => {
+        const opener = page.locator("#OpenModalDialog");
+        await opener.focus();
+
+        // the next step opens before the current one closes
+        await withDialog(
+            page,
+            `const current = new Dialog({ title: "Step 1", body: "" });
+            current.open();
+            new Dialog({ title: "Step 2", body: "" }).open();
+            current.close();`
+        );
+        await expect(
+            page.getByRole("dialog", { name: "Step 2" })
+        ).toBeFocused();
+
+        // the page stays inert behind the remaining dialog
+        await opener.focus();
+        await expect(opener).not.toBeFocused();
+
+        await page.keyboard.press("Escape");
+        await expect(page.locator(".dialog")).toHaveCount(0);
+        await expect(opener).toBeFocused();
     });
 });

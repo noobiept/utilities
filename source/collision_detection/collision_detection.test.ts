@@ -4,7 +4,7 @@ import {
     circleCircleCollision,
     circlePointCollision,
     pointBoxCollision,
-} from "./collision_detection";
+} from "./collision_detection.js";
 
 describe("boxBoxCollision", () => {
     test("with valid arguments.", () => {

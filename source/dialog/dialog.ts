@@ -25,6 +25,9 @@ export interface DialogArgs {
 // the modal dialogs that are opened, the last one is on top (and it's the only one that reacts to the keyboard shortcuts)
 const OPENED_MODALS: Dialog[] = [];
 
+// to give each dialog's title/body a unique id (which the dialog points to, for its accessible name/description)
+let DIALOG_COUNT = 0;
+
 /**
  * Whether the element does something itself on the 'enter' key (activates a button/link/summary, submits a form, adds a new line, etc).
  */
@@ -75,6 +78,8 @@ function isBehindModal(event: Event) {
  * There's some basic styling available, that you can import in case there's no need for custom styling (may require to setup a css/style loader on your build configuration).
  *
  *     import "@drk4/utilities/dialog.css";
+ *
+ * For assistive technologies, the dialog has the `dialog` role (and `aria-modal` when it's modal), named after its title and described by its body.
  */
 export class Dialog {
     readonly container: HTMLElement;
@@ -115,6 +120,9 @@ export class Dialog {
 
             // so it can take the focus when opened
             this.container.tabIndex = -1;
+
+            // the assistive technologies leave the page behind it alone (it's inert while opened)
+            this.container.setAttribute("aria-modal", "true");
         }
     }
 
@@ -127,6 +135,14 @@ export class Dialog {
         body.className = "dialogBody";
 
         container.className = "dialog";
+
+        // announced as a dialog, named after its title and described by its body (regression: it was announced as a plain group of text)
+        const id = ++DIALOG_COUNT;
+        title.id = `dialog-${id}-title`;
+        body.id = `dialog-${id}-body`;
+        container.setAttribute("role", "dialog");
+        container.setAttribute("aria-labelledby", title.id);
+        container.setAttribute("aria-describedby", body.id);
 
         switch (args.position) {
             case DialogPosition.bottomLeft:

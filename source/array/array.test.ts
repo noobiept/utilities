@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { shuffle } from "./array";
+import { shuffle } from "./array.js";
 
 describe("shuffle", () => {
     test("with valid arguments.", () => {

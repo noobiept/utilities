@@ -1,5 +1,12 @@
-import { describe, test, expect } from "vitest";
-import { pickOne, pickN, weightedPick, seededRandom } from "./random";
+import { describe, test, expect, vi, afterEach } from "vitest";
+import { pickOne, pickN, weightedPick, seededRandom } from "./random.js";
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+// the largest value 'Math.random()' can return
+const LARGEST_RANDOM = 1 - 2 ** -53;
 
 describe("pickOne", () => {
     test("returns an element from the array.", () => {
@@ -98,6 +105,45 @@ describe("weightedPick", () => {
         // weight for 'c' is ignored because items[] is shorter
         expect(weightedPick(["a", "b"], [0, 1, 100])).toBe("b");
     });
+
+    test("returns the last item when the rounding leaves a bit of the roll (regression: it returned undefined).", () => {
+        // with these weights, subtracting them one by one from the largest roll doesn't quite get below 0
+        vi.spyOn(Math, "random").mockReturnValue(LARGEST_RANDOM);
+
+        expect(weightedPick(["a", "b", "c", "d"], [0.4, 1 / 7, 0.3, 0])).toBe(
+            "c"
+        );
+    });
+
+    test("treats NaN weights as 0.", () => {
+        for (let i = 0; i < 50; i++) {
+            expect(weightedPick(["a", "b"], [NaN, 1])).toBe("b");
+        }
+    });
+
+    test("picks between the items with an 'Infinity' weight (regression: it returned undefined).", () => {
+        const items = ["a", "b", "c"];
+        const weights = [Infinity, 1e300, Infinity];
+        const random = vi.spyOn(Math, "random");
+
+        random.mockReturnValue(0);
+        expect(weightedPick(items, weights)).toBe("a");
+
+        random.mockReturnValue(LARGEST_RANDOM);
+        expect(weightedPick(items, weights)).toBe("c");
+    });
+
+    test("works with weights that add up past the largest number (regression: it returned undefined).", () => {
+        const items = ["a", "b"];
+        const weights = [Number.MAX_VALUE, Number.MAX_VALUE];
+        const random = vi.spyOn(Math, "random");
+
+        random.mockReturnValue(0.25);
+        expect(weightedPick(items, weights)).toBe("a");
+
+        random.mockReturnValue(0.75);
+        expect(weightedPick(items, weights)).toBe("b");
+    });
 });
 
 describe("seededRandom", () => {
@@ -134,6 +180,13 @@ describe("seededRandom", () => {
             expect(value).toBeGreaterThanOrEqual(-3);
             expect(value).toBeLessThanOrEqual(3);
             expect(Number.isInteger(value)).toBe(true);
+        }
+    });
+
+    test("int() only returns integers when the limits aren't integers.", () => {
+        const rng = seededRandom(7);
+        for (let i = 0; i < 100; i++) {
+            expect([1, 2]).toContain(rng.int(0.5, 2.5));
         }
     });
 
@@ -202,6 +255,28 @@ describe("seededRandom", () => {
         const rng = seededRandom(7);
         expect(rng.weightedPick([], [])).toBeUndefined();
         expect(rng.weightedPick(["a", "b"], [0, 0])).toBeUndefined();
+    });
+
+    test("gives the same results as before for a seed (so a saved seed keeps working across versions).", () => {
+        const rng = seededRandom(2026);
+
+        expect([rng.next(), rng.next()]).toStrictEqual([
+            0.45540769933722913, 0.30849614599719644,
+        ]);
+        expect(rng.float(-5, 5)).toBe(1.611574492417276);
+        expect([rng.int(1, 6), rng.int(1, 6), rng.int(1, 6)]).toStrictEqual([
+            4, 1, 2,
+        ]);
+        expect(rng.pickOne(["a", "b", "c", "d"])).toBe("c");
+        expect(rng.pickN([1, 2, 3, 4, 5, 6], 3)).toStrictEqual([3, 6, 4]);
+        expect([
+            rng.weightedPick(["a", "b", "c"], [1, 2, 3]),
+            rng.weightedPick(["a", "b", "c"], [5, 0, 1]),
+            rng.weightedPick(["a", "b", "c"], [0.1, 0.2, 0.7]),
+        ]).toStrictEqual(["a", "a", "c"]);
+        expect(rng.shuffle([1, 2, 3, 4, 5, 6, 7, 8])).toStrictEqual([
+            3, 2, 6, 5, 1, 8, 7, 4,
+        ]);
     });
 
     test("weightedPick() is reproducible across two generators with the same seed.", () => {

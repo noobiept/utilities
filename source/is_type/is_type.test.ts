@@ -6,7 +6,7 @@ import {
     isInteger,
     isNumber,
     isString,
-} from "./is_type";
+} from "./is_type.js";
 
 describe("isArray", () => {
     test("type.", () => {

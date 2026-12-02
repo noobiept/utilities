@@ -8,11 +8,12 @@ export default defineConfig({
         coverage: {
             enabled: true,
             exclude: ["**/node_modules/**", "**/mocks/**"],
+            // a bit below the current coverage (about 99% / 97%), so it can't slip without notice
             thresholds: {
-                statements: 90,
-                branches: 90,
-                functions: 90,
-                lines: 90,
+                statements: 98,
+                branches: 95,
+                functions: 98,
+                lines: 98,
             },
         },
     },

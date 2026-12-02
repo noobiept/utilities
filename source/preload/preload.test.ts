@@ -1,15 +1,15 @@
-import { describe, test, expect, afterEach, vi } from "vitest";
+import { describe, test, expect, afterEach, vi, type Mock } from "vitest";
 import {
     mockXHR,
     mockURL,
     mockImage,
     mockAudio,
-} from "../tests/mocks/global_objects";
+} from "../tests/mocks/global_objects.js";
 import {
     generateFakeImageResponse,
     generateFakeAudioResponse,
-} from "../tests/mocks/generate_data";
-import { Preload } from "./preload";
+} from "../tests/mocks/generate_data.js";
+import { Preload } from "./preload.js";
 
 type XhrListener = (event: ProgressEvent) => void;
 
@@ -17,6 +17,8 @@ type ControlledXhr = {
     status: number;
     response: any;
     responseType: XMLHttpRequestResponseType;
+    open: Mock;
+    send: Mock;
     trigger: (type: string, event?: ProgressEvent) => void;
 };
 
@@ -684,5 +686,207 @@ describe("Preload", () => {
             expect(e).toBeTruthy();
         });
         preload.load("test", "test.txt");
+    });
+
+    test("An empty manifest still dispatches the 'complete' event, right after the call (regression: it never came).", async () => {
+        const preload = new Preload();
+        const onComplete = vi.fn();
+
+        preload.loadManifest([]);
+
+        // a listener added right after the call still gets it
+        preload.addEventListener("complete", onComplete);
+        expect(onComplete).not.toHaveBeenCalled();
+
+        await Promise.resolve();
+        expect(onComplete).toHaveBeenCalledExactlyOnceWith({
+            failed_ids: [],
+            loaded_ids: [],
+        });
+    });
+
+    test("An empty manifest while other files are loading doesn't dispatch the 'complete' event before them.", async () => {
+        const requests = mockControlledXHR();
+        const preload = new Preload();
+        const onComplete = vi.fn();
+        preload.addEventListener("complete", onComplete);
+
+        preload.load("file", "file.txt");
+        preload.loadManifest([]);
+        await Promise.resolve();
+        expect(onComplete).not.toHaveBeenCalled();
+
+        requests[0].response = "text";
+        requests[0].trigger("load");
+        await Promise.resolve();
+        expect(onComplete).toHaveBeenCalledExactlyOnceWith({
+            failed_ids: [],
+            loaded_ids: ["file"],
+        });
+    });
+
+    test("An empty manifest followed by a file dispatches the 'complete' event with that file.", async () => {
+        const requests = mockControlledXHR();
+        const preload = new Preload();
+        const onComplete = vi.fn();
+        preload.addEventListener("complete", onComplete);
+
+        preload.loadManifest([]);
+        preload.load("file", "file.txt");
+        await Promise.resolve();
+        expect(onComplete).not.toHaveBeenCalled();
+
+        requests[0].response = "text";
+        requests[0].trigger("load");
+        expect(onComplete).toHaveBeenCalledExactlyOnceWith({
+            failed_ids: [],
+            loaded_ids: ["file"],
+        });
+    });
+
+    test("A manifest with an invalid url throws, without loading or counting any of its files (regression: the 'complete' event never came).", () => {
+        const requests = mockControlledXHR();
+        const ControlledXhr = window.XMLHttpRequest as any;
+
+        // like the browser, which throws when the url can't be parsed
+        window.XMLHttpRequest = class extends ControlledXhr {
+            open = vi.fn((_method: string, url: string) => {
+                if (url === "http://[") {
+                    throw new DOMException("Invalid URL", "SyntaxError");
+                }
+            });
+        } as any;
+
+        const preload = new Preload();
+        const onComplete = vi.fn();
+        preload.addEventListener("complete", onComplete);
+
+        expect(() =>
+            preload.loadManifest([
+                { id: "valid", path: "valid.txt" },
+                { id: "invalid", path: "http://[" },
+            ])
+        ).toThrow(DOMException);
+        expect(
+            requests.every((request) => !request.send.mock.calls.length)
+        ).toBe(true);
+
+        // the next files aren't waiting on them
+        preload.load("next", "next.txt");
+        const next = requests[requests.length - 1];
+        next.response = "text";
+        next.trigger("load");
+
+        expect(onComplete).toHaveBeenCalledExactlyOnceWith({
+            failed_ids: [],
+            loaded_ids: ["next"],
+        });
+    });
+
+    test("An unknown file type throws a TypeError, without loading anything (regression: the 'complete' event never came).", () => {
+        const requests = mockControlledXHR();
+        const preload = new Preload();
+
+        expect(() =>
+            preload.load("video", "video.mp4", "video" as any)
+        ).toThrow(TypeError);
+        expect(requests).toHaveLength(0);
+    });
+
+    test("The 'complete' event comes once for a manifest, even when a file loads right away.", () => {
+        mockControlledXHR();
+        const ControlledXhr = window.XMLHttpRequest as any;
+
+        // a request that loads as soon as it's sent
+        window.XMLHttpRequest = class extends ControlledXhr {
+            send = vi.fn(() => {
+                this.response = "text";
+                this.trigger("load");
+            });
+        } as any;
+
+        const preload = new Preload();
+        const onComplete = vi.fn();
+        preload.addEventListener("complete", onComplete);
+
+        preload.loadManifest([
+            { id: "first", path: "first.txt" },
+            { id: "second", path: "second.txt" },
+        ]);
+
+        expect(onComplete).toHaveBeenCalledExactlyOnceWith({
+            failed_ids: [],
+            loaded_ids: ["first", "second"],
+        });
+    });
+
+    test("Gets the type of the other common image/audio extensions (regression: they were loaded as text).", () => {
+        const requests = mockControlledXHR();
+        const preload = new Preload();
+        const files = {
+            "image.gif": "blob",
+            "image.webp": "blob",
+            "image.avif": "blob",
+            "image.svg": "blob",
+            "image.bmp": "blob",
+            "favicon.ico": "blob",
+            "audio.oga": "arraybuffer",
+            "audio.opus": "arraybuffer",
+            "audio.wav": "blob",
+            "audio.m4a": "blob",
+            "audio.aac": "blob",
+            "audio.flac": "blob",
+            "audio.weba": "blob",
+            "unknown.xyz": "text",
+        };
+
+        Object.keys(files).forEach((path) => preload.load(path, path));
+
+        expect(requests.map((request) => request.responseType)).toEqual(
+            Object.values(files)
+        );
+    });
+
+    test("Loading an audio file of the 'audio' type keeps the type the server sent.", () => {
+        const requests = mockControlledXHR();
+        mockURL();
+        mockAudio();
+
+        const preload = new Preload();
+        const onComplete = vi.fn();
+        preload.addEventListener("complete", onComplete);
+
+        preload.load("wav", "sound.wav");
+
+        const blob = new Blob(["RIFF"], { type: "audio/wav" });
+        requests[0].response = blob;
+        requests[0].trigger("load");
+
+        expect(window.URL.createObjectURL).toHaveBeenCalledWith(blob);
+        expect(preload.get("wav")).toBeInstanceOf(window.Audio);
+        expect(onComplete).toHaveBeenCalledWith({
+            failed_ids: [],
+            loaded_ids: ["wav"],
+        });
+    });
+
+    test("Loading an mp3/ogg file sets the audio type on the blob.", () => {
+        const requests = mockControlledXHR();
+        mockURL();
+        mockAudio();
+
+        const preload = new Preload();
+        preload.load("mp3", "sound.mp3");
+        preload.load("ogg", "sound.ogg");
+
+        requests.forEach((request) => {
+            request.response = new ArrayBuffer(1);
+            request.trigger("load");
+        });
+
+        const blobs = vi
+            .mocked(window.URL.createObjectURL)
+            .mock.calls.map(([blob]) => (blob as Blob).type);
+        expect(blobs).toEqual(["audio/mpeg", "audio/ogg"]);
     });
 });

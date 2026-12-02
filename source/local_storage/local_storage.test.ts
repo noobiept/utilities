@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { getObject, saveObject } from "./local_storage";
+import { getObject, saveObject } from "./local_storage.js";
 
 describe("Local Storage", () => {
     test("Trying to get a key that doesn't exist should return null.", () => {

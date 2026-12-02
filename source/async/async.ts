@@ -1,3 +1,5 @@
+import { longTimeout } from "./long_timeout.js";
+
 // ---------- Async / Control Flow Utilities ---------- //
 
 /**
@@ -8,32 +10,6 @@ export class TimeoutError extends Error {
         super(message);
         this.name = "TimeoutError";
     }
-}
-
-// `setTimeout` runs a longer delay (about 24.8 days) after just 1ms
-const MAX_DELAY = 2 ** 31 - 1;
-
-/**
- * Like `setTimeout`, but it also works with delays longer than `MAX_DELAY` (an `Infinity` delay never runs).
- * Returns a function that cancels it.
- */
-function longTimeout(callback: () => void, ms: number): () => void {
-    let id: ReturnType<typeof setTimeout> | undefined;
-
-    const schedule = (remaining: number) => {
-        if (remaining === Infinity) {
-            return;
-        }
-
-        if (remaining > MAX_DELAY) {
-            id = setTimeout(() => schedule(remaining - MAX_DELAY), MAX_DELAY);
-        } else {
-            id = setTimeout(callback, remaining);
-        }
-    };
-    schedule(ms);
-
-    return () => clearTimeout(id);
 }
 
 /**
@@ -93,7 +69,7 @@ export function deferred<T = void>(): Deferred<T> {
 }
 
 export interface RetryOptions {
-    /** Total number of attempts (including the first one). Must be >= 1. */
+    /** Total number of attempts (including the first one). Must be >= 1 (a fraction is rounded down). */
     attempts: number;
     /** Milliseconds to wait between attempts. Defaults to 0 (immediate retry). */
     delay?: number;
@@ -111,8 +87,11 @@ export async function retry<T>(
     fn: () => Promise<T> | T,
     options: RetryOptions
 ): Promise<T> {
-    const { attempts, delay = 0, backoff = 1, onError } = options;
-    if (attempts < 1) {
+    const { delay = 0, backoff = 1, onError } = options;
+    const attempts = Math.floor(options.attempts);
+
+    // written this way so 'NaN' fails the check as well (regression: it threw 'undefined' without calling 'fn')
+    if (!(attempts >= 1)) {
         throw new RangeError("retry: 'attempts' must be >= 1.");
     }
     let currentDelay = delay;
@@ -190,21 +169,21 @@ export interface Debounced<Args extends unknown[]> {
 /**
  * Returns a wrapper that delays calling `fn` until `ms` milliseconds have passed
  * since the last invocation. Subsequent calls within that window reset the timer.
+ * An `Infinity` delay only calls `fn` on `flush()`.
  */
 export function debounce<Args extends unknown[]>(
     fn: (...args: Args) => void,
     ms: number
 ): Debounced<Args> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    // cancels the pending call's timer (a delay longer than about 24.8 days works too, 'setTimeout' would run it right away)
+    let cancelTimer: (() => void) | undefined;
     let pendingArgs: Args | undefined;
 
     const debounced = ((...args: Args) => {
         pendingArgs = args;
-        if (timer !== undefined) {
-            clearTimeout(timer);
-        }
-        timer = setTimeout(() => {
-            timer = undefined;
+        cancelTimer?.();
+        cancelTimer = longTimeout(() => {
+            cancelTimer = undefined;
             const a = pendingArgs!;
             pendingArgs = undefined;
             fn(...a);
@@ -212,17 +191,15 @@ export function debounce<Args extends unknown[]>(
     }) as Debounced<Args>;
 
     debounced.cancel = () => {
-        if (timer !== undefined) {
-            clearTimeout(timer);
-            timer = undefined;
-        }
+        cancelTimer?.();
+        cancelTimer = undefined;
         pendingArgs = undefined;
     };
 
     debounced.flush = () => {
-        if (timer !== undefined && pendingArgs !== undefined) {
-            clearTimeout(timer);
-            timer = undefined;
+        if (cancelTimer !== undefined && pendingArgs !== undefined) {
+            cancelTimer();
+            cancelTimer = undefined;
             const a = pendingArgs;
             pendingArgs = undefined;
             fn(...a);
@@ -248,7 +225,8 @@ export function throttle<Args extends unknown[]>(
     ms: number
 ): Throttled<Args> {
     let lastCallTime = -Infinity;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    // cancels the trailing call's timer (a delay longer than about 24.8 days works too, 'setTimeout' would run it right away)
+    let cancelTimer: (() => void) | undefined;
     let trailingArgs: Args | undefined;
 
     const invoke = (args: Args) => {
@@ -263,9 +241,9 @@ export function throttle<Args extends unknown[]>(
 
         if (elapsed >= ms) {
             // the trailing call can still be pending if its timer is late (a busy event loop), it's outdated now
-            if (timer !== undefined) {
-                clearTimeout(timer);
-                timer = undefined;
+            if (cancelTimer !== undefined) {
+                cancelTimer();
+                cancelTimer = undefined;
                 trailingArgs = undefined;
             }
 
@@ -274,9 +252,9 @@ export function throttle<Args extends unknown[]>(
         }
 
         trailingArgs = args;
-        if (timer === undefined) {
-            timer = setTimeout(() => {
-                timer = undefined;
+        if (cancelTimer === undefined) {
+            cancelTimer = longTimeout(() => {
+                cancelTimer = undefined;
                 const a = trailingArgs!;
                 trailingArgs = undefined;
                 invoke(a);
@@ -285,10 +263,8 @@ export function throttle<Args extends unknown[]>(
     }) as Throttled<Args>;
 
     throttled.cancel = () => {
-        if (timer !== undefined) {
-            clearTimeout(timer);
-            timer = undefined;
-        }
+        cancelTimer?.();
+        cancelTimer = undefined;
         trailingArgs = undefined;
         lastCallTime = -Infinity;
     };

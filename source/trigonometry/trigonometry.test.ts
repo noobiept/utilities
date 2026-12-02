@@ -4,7 +4,7 @@ import {
     calculateDistance,
     toDegrees,
     toRadians,
-} from "./trigonometry";
+} from "./trigonometry.js";
 
 describe("calculateAngle", () => {
     test("with valid arguments.", () => {

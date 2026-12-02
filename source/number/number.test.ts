@@ -1,4 +1,4 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi, afterEach } from "vitest";
 import {
     range,
     getRandomFloat,
@@ -6,7 +6,11 @@ import {
     getSeveralRandomInts,
     numberOfDigits,
     round,
-} from "./number";
+} from "./number.js";
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
 
 describe("getRandomFloat", () => {
     test("with valid arguments.", () => {
@@ -58,6 +62,19 @@ describe("getRandomInt", () => {
         // will set min: 5, max: 5, so the result will always be that value
         const result = getRandomInt(10, 5);
         expect(result).toBe(5);
+    });
+
+    test("Only returns integers when the limits aren't integers (regression: 'getRandomInt(0.5, 2.5)' could return 0.5).", () => {
+        const random = vi.spyOn(Math, "random");
+
+        random.mockReturnValue(0);
+        expect(getRandomInt(0.5, 2.5)).toBe(1);
+
+        random.mockReturnValue(1 - 2 ** -53);
+        expect(getRandomInt(0.5, 2.5)).toBe(2);
+
+        // there's no integer in-between, so it's like 'min' being higher than 'max'
+        expect(getRandomInt(0.2, 0.8)).toBe(0);
     });
 });
 
@@ -130,6 +147,11 @@ describe("getSeveralRandomInts", () => {
         expect(result[0]).toBe(5);
     });
 
+    test("Only returns integers when the limits aren't integers.", () => {
+        const result = getSeveralRandomInts(0.5, 3.5, 3);
+        expect(result.slice().sort()).toStrictEqual([1, 2, 3]);
+    });
+
     test("Should always return one result at least, even if 'howMany' has a value of <1.", () => {
         const result = getSeveralRandomInts(5, 5, -10);
         expect(result[0]).toBe(5);
@@ -152,6 +174,16 @@ describe("numberOfDigits", () => {
 
         result = numberOfDigits(-12.34);
         expect(result).toBe(4);
+
+        result = numberOfDigits(0.5);
+        expect(result).toBe(2);
+    });
+
+    test("Counts the digits of very large/small numbers as written in full (regression: it counted the characters of '1e+21').", () => {
+        expect(numberOfDigits(1e21)).toBe(22);
+        expect(numberOfDigits(-1.5e21)).toBe(22);
+        expect(numberOfDigits(1e-7)).toBe(8); // 0.0000001
+        expect(numberOfDigits(-1.5e-7)).toBe(9); // -0.00000015
     });
 });
 
@@ -170,6 +202,24 @@ describe("round", () => {
     test("The minimum decimal case is 0.", () => {
         const result = round(2.123, -1);
         expect(result).toBe(2);
+    });
+
+    test("Rounds the number as it's written (regression: '1.005' was rounded down, since '1.005 * 100' is '100.49999999999999').", () => {
+        expect(round(1.005, 2)).toBe(1.01);
+        expect(round(8.345, 2)).toBe(8.35);
+        expect(round(-1.005, 2)).toBe(-1);
+    });
+
+    test("Works with very large/small numbers, and non-finite ones.", () => {
+        expect(round(1.234e-7, 9)).toBe(1.23e-7);
+        expect(round(1.5e300, 2)).toBe(1.5e300);
+        expect(round(1.5, 400)).toBe(1.5);
+        expect(round(Infinity, 2)).toBe(Infinity);
+        expect(round(NaN, 2)).toBeNaN();
+    });
+
+    test("The decimal case is a whole number.", () => {
+        expect(round(2.567, 1.9)).toBe(2.6);
     });
 });
 

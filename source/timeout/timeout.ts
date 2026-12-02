@@ -1,26 +1,22 @@
+import { longTimeout } from "../async/long_timeout.js";
+
 /**
- * Call a function after a certain time has passed. Uses the `window.setTimeout()`.
+ * Call a function after a certain time has passed, like `setTimeout()` (but a delay longer than about 24.8 days works too, and an `Infinity` one never calls it).
  */
 export class Timeout {
-    private is_active: boolean;
-    private id: number;
-
-    constructor() {
-        this.is_active = false;
-        this.id = -1;
-    }
+    private is_active = false;
+    private cancel?: () => void;
 
     /**
      * Starts the timeout. If there was an active timeout already, that one is canceled.
      */
     start(functionToCall: () => void, interval: number) {
-        if (this.is_active) {
-            this.clear();
-        }
+        this.clear();
 
         this.is_active = true;
-        this.id = window.setTimeout(() => {
+        this.cancel = longTimeout(() => {
             this.is_active = false;
+            this.cancel = undefined;
 
             functionToCall();
         }, interval);
@@ -30,7 +26,8 @@ export class Timeout {
      * Cancels the timeout.
      */
     clear() {
-        window.clearTimeout(this.id);
+        this.cancel?.();
+        this.cancel = undefined;
         this.is_active = false;
     }
 

@@ -70,6 +70,8 @@ const defaultInternationalization: InternationalizationConfig = {
  *
  * A negative time is shown with a minus sign (for example `-00:01:30`, or `-1 minute 30 seconds`).
  *
+ * Throws a `RangeError` for an unknown `format`.
+ *
  * Defaults:
  *     units: undefined (shows all non-zero if format is type `string` or `short_string`)
  *     format: string
@@ -160,6 +162,12 @@ export function timeToString(args: TimeToStringArgs) {
 
         case "string":
             return sign + formatString(separated, units, internationalization);
+
+        // only from JavaScript, or a cast (regression: it returned 'undefined')
+        default:
+            throw new RangeError(
+                `timeToString: unknown format '${String(format)}'.`
+            );
     }
 }
 

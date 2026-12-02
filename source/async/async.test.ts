@@ -8,7 +8,7 @@ import {
     debounce,
     throttle,
     TimeoutError,
-} from "./async";
+} from "./async.js";
 
 beforeEach(() => {
     vi.useFakeTimers();
@@ -149,6 +149,30 @@ describe("retry", () => {
         expect(fn).not.toHaveBeenCalled();
     });
 
+    test("rejects with a RangeError when 'attempts' is 'NaN' (regression: it threw 'undefined' without calling 'fn').", async () => {
+        const fn = vi.fn();
+        await expect(retry(fn, { attempts: NaN })).rejects.toBeInstanceOf(
+            RangeError
+        );
+        expect(fn).not.toHaveBeenCalled();
+    });
+
+    test("rounds a fractional 'attempts' down (regression: it waited once more after the last attempt).", async () => {
+        const fn = vi.fn(async () => {
+            throw new Error("fails");
+        });
+        let rejected = false;
+
+        retry(fn, { attempts: 2.5, delay: 100 }).catch(() => {
+            rejected = true;
+        });
+
+        // attempt 1 at t=0, wait 100 → attempt 2 at t=100, and then it's done
+        await vi.advanceTimersByTimeAsync(100);
+        expect(fn).toHaveBeenCalledTimes(2);
+        expect(rejected).toBe(true);
+    });
+
     test("re-throws the last error after exhausting attempts.", async () => {
         const fn = vi.fn(async () => {
             throw new Error("always fails");
@@ -226,7 +250,7 @@ describe("pollUntil", () => {
 
     test("rejects with TimeoutError when a check never settles (regression: it waited forever).", async () => {
         let calls = 0;
-        const check = vi.fn(() => {
+        const check = vi.fn((): Promise<string | false> => {
             calls++;
             // the second check hangs
             return calls === 1
@@ -432,6 +456,62 @@ describe("throttle", () => {
 
         vi.advanceTimersByTime(100);
         expect(fn.mock.calls).toEqual([["a"], ["b"]]);
+    });
+});
+
+describe("long delays", () => {
+    const day = 24 * 60 * 60 * 1000;
+
+    test("debounce waits for a delay longer than 'setTimeout' supports (regression: it called 'fn' right away).", async () => {
+        const fn = vi.fn();
+        const debounced = debounce(fn, 30 * day);
+
+        debounced("a");
+        await vi.advanceTimersByTimeAsync(30 * day - 1);
+        expect(fn).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(1);
+        expect(fn).toHaveBeenCalledExactlyOnceWith("a");
+    });
+
+    test("debounce with an 'Infinity' delay only calls 'fn' on 'flush()'.", async () => {
+        const fn = vi.fn();
+        const debounced = debounce(fn, Infinity);
+
+        debounced("a");
+        await vi.advanceTimersByTimeAsync(100 * day);
+        expect(fn).not.toHaveBeenCalled();
+
+        debounced.flush();
+        expect(fn).toHaveBeenCalledExactlyOnceWith("a");
+    });
+
+    test("throttle waits for a trailing call longer than 'setTimeout' supports (regression: it ran right away).", async () => {
+        const fn = vi.fn();
+        const throttled = throttle(fn, 30 * day);
+
+        throttled("leading");
+        throttled("trailing");
+        expect(fn).toHaveBeenCalledExactlyOnceWith("leading");
+
+        await vi.advanceTimersByTimeAsync(30 * day - 1);
+        expect(fn).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(1);
+        expect(fn).toHaveBeenLastCalledWith("trailing");
+        expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    test("throttle's 'cancel()' drops a long trailing call.", async () => {
+        const fn = vi.fn();
+        const throttled = throttle(fn, 30 * day);
+
+        throttled("leading");
+        throttled("trailing");
+        throttled.cancel();
+
+        await vi.advanceTimersByTimeAsync(60 * day);
+        expect(fn).toHaveBeenCalledExactlyOnceWith("leading");
     });
 });
 

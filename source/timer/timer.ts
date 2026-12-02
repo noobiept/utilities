@@ -51,8 +51,6 @@ export class Timer {
             this.element = updateElement.element;
             this.setUpdateFormat(updateElement.format);
         }
-
-        this.updateHtmlElement();
     }
 
     /**
@@ -64,7 +62,7 @@ export class Timer {
      * `onEnd` is called when the timer ends (only if an `endValue` was provided).
      * `onTick` is called on every tick (so every `interval`).
      * `countDown` if it counts up or down (default is count up).
-     * `interval` time in between each tick (default is 1000 milliseconds).
+     * `interval` time in between each tick (default is 1000 milliseconds, which is also used when it's not a positive number).
      */
     start(args: TimerStartArgs = {}) {
         // setup the default values (without mutating the caller's 'args' object)
@@ -73,7 +71,9 @@ export class Timer {
         const onEnd = isFunction(args.onEnd) ? args.onEnd : undefined;
         const onTick = isFunction(args.onTick) ? args.onTick : undefined;
         const countDown = args.countDown === true;
-        const interval = isNumber(args.interval) ? args.interval : 1000;
+        // a tick every 0 milliseconds (or less) can't be counted (regression: the time became 'NaN')
+        const interval =
+            isNumber(args.interval) && args.interval > 0 ? args.interval : 1000;
 
         if (this.is_active) {
             this.stop();
@@ -182,6 +182,9 @@ export class Timer {
         });
     }
 
+    /**
+     * Change how the time is shown in the html element (the `timeToString` arguments, or a function that returns the text), and update it.
+     */
     setUpdateFormat(format?: UpdateFormat) {
         if (isFunction(format)) {
             this.update_html = format;
@@ -193,6 +196,8 @@ export class Timer {
                 });
             };
         }
+
+        this.updateHtmlElement();
     }
 
     /**
@@ -212,6 +217,9 @@ export class Timer {
     add(time: number) {
         this.time_count += time;
         this.tick_base += time; // keep the active tick computation in sync
+
+        // show it right away (regression: it waited for the next tick, so a stopped timer never showed it)
+        this.updateHtmlElement();
     }
 
     /**

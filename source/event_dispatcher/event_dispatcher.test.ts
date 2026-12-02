@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from "vitest";
-import { EventDispatcher } from "./event_dispatcher";
+import { EventDispatcher } from "./event_dispatcher.js";
 
 describe("EventDispatcher", () => {
     test("Basic functionality.", () => {

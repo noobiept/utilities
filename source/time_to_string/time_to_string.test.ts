@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { timeToString } from "./time_to_string";
+import { timeToString } from "./time_to_string.js";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -320,5 +320,11 @@ describe("timeToString", () => {
                 internationalization,
             })
         ).toBe("0S");
+    });
+
+    test("An unknown format throws a RangeError (regression: it returned undefined).", () => {
+        expect(() =>
+            timeToString({ time: 1000, format: "unknown" as "string" })
+        ).toThrow(RangeError);
     });
 });

@@ -44,6 +44,30 @@ function preload(page: Page, manifest: ManifestData) {
     }, manifest);
 }
 
+/**
+ * A short silent wav file (16-bit mono PCM).
+ */
+function silentWav(seconds = 0.1, sampleRate = 22050) {
+    const dataSize = Math.round(seconds * sampleRate) * 2;
+    const wav = Buffer.alloc(44 + dataSize);
+
+    wav.write("RIFF", 0);
+    wav.writeUInt32LE(36 + dataSize, 4);
+    wav.write("WAVE", 8);
+    wav.write("fmt ", 12);
+    wav.writeUInt32LE(16, 16); // size of the format chunk
+    wav.writeUInt16LE(1, 20); // PCM
+    wav.writeUInt16LE(1, 22); // mono
+    wav.writeUInt32LE(sampleRate, 24);
+    wav.writeUInt32LE(sampleRate * 2, 28); // bytes per second
+    wav.writeUInt16LE(2, 32); // bytes per sample
+    wav.writeUInt16LE(16, 34); // bits per sample
+    wav.write("data", 36);
+    wav.writeUInt32LE(dataSize, 40);
+
+    return wav;
+}
+
 test.describe("Preload", () => {
     test.beforeEach(async ({ page }) => {
         await page.goto("http://localhost:8080/index.html");
@@ -143,5 +167,68 @@ test.describe("Preload", () => {
         });
 
         expect(eventsAfterSeeking).toBe(0);
+    });
+
+    test("Should load the other common image/audio formats (regression: they were loaded as text).", async ({
+        page,
+    }) => {
+        // 1x1 images, and a short sound
+        const files = {
+            "image.gif": {
+                contentType: "image/gif",
+                body: Buffer.from(
+                    "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+                    "base64"
+                ),
+            },
+            "image.webp": {
+                contentType: "image/webp",
+                body: Buffer.from(
+                    "UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==",
+                    "base64"
+                ),
+            },
+            "image.svg": {
+                contentType: "image/svg+xml",
+                body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+            },
+            "sound.wav": { contentType: "audio/wav", body: silentWav() },
+        };
+
+        for (const [path, response] of Object.entries(files)) {
+            await page.route(`**/${path}`, (route) => route.fulfill(response));
+        }
+
+        const result = await preload(
+            page,
+            Object.keys(files).map((path) => ({ id: path, path }))
+        );
+
+        expect(result.failed).toEqual([]);
+        expect([...result.loaded].sort()).toEqual(Object.keys(files).sort());
+
+        const loaded = await page.evaluate(() => {
+            const preload = (window as any).preload;
+
+            return {
+                gif: preload.get("image.gif") instanceof HTMLImageElement,
+                webp: preload.get("image.webp") instanceof HTMLImageElement,
+                svg: preload.get("image.svg") instanceof HTMLImageElement,
+                wav: preload.get("sound.wav") instanceof HTMLAudioElement,
+            };
+        });
+        expect(loaded).toEqual({ gif: true, webp: true, svg: true, wav: true });
+    });
+
+    test("Should dispatch the 'complete' event for an empty manifest (regression: it never came).", async ({
+        page,
+    }) => {
+        const result = await preload(page, []);
+
+        expect(result).toEqual({
+            loaded: [],
+            failed: [],
+            events: ["complete"],
+        });
     });
 });

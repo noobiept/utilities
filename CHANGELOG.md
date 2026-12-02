@@ -2,6 +2,39 @@
 
 ❗ = breaking change
 
+# Unreleased
+
+## Changed
+
+- ❗ `Preload` now recognizes more image (`gif`, `webp`, `avif`, `svg`, `bmp`, `ico`) and audio (`oga`, `opus` as `audio_ogg`, and a new `audio` type for `wav`, `m4a`, `aac`, `flac`, `weba`) extensions, which were loaded as text. To keep loading one of them as text (the markup of an `svg` file, for example), give it the `text` type.
+- ❗ `slugify` now writes out the latin letters that don't have a diacritic to strip (`ß`, `æ`, `œ`, `ø`, `ł`, `đ`, `ð`, `þ`, `ħ`, `ŧ`, `ı`), instead of dropping them (`Straße` is `strasse` instead of `stra-e`), so some slugs change.
+- `Dialog` now has the `dialog` role (and `aria-modal` when it's modal), named after its title and described by its body, for assistive technologies.
+- The included `dialog.css` keeps the dialog within the window, with a long body scrolling inside it (the dialog is a flex column now).
+- `Timeout` works outside of a browser as well (it used `window.setTimeout`).
+- `Preload.loadManifest()` counts all the files before sending any, so the `complete` event comes once for the whole manifest.
+- `randomString` now says that it isn't cryptographically secure.
+
+## Fixed
+
+- `weightedPick` (and the `seededRandom` one) no longer returns `undefined` when the rounding of the weights leaves a bit of the roll, with `Infinity` weights, or with weights that add up past the largest number. The `seededRandom` results for a seed are unchanged.
+- `Preload` dispatches the `complete` event for an empty manifest (it never came).
+- `Preload.load()`/`loadManifest()` throw for an invalid url or file type without counting any of the files (the `complete` event never came, and the rest of the manifest wasn't loaded).
+- `round` rounds the number as it's written (`round(1.005, 2)` is `1.01`, it was `1`), and works with very large/small numbers.
+- `numberOfDigits` counts the digits of very large/small numbers as written in full (`1e21` has 22, it was 5).
+- `getRandomInt`, `getSeveralRandomInts`, and `seededRandom().int()` only return integers when the limits aren't integers.
+- `truncate` and `capitalize` no longer cut a character that takes two UTF-16 code units (like an emoji) in half.
+- `debounce`, `throttle`, and `Timeout` now wait for a delay longer than about 24.8 days instead of running right away (like `sleep` already did), and an `Infinity` one waits forever.
+- `retry` rejects with a `RangeError` for a `NaN` number of attempts (it threw `undefined`), and rounds a fractional one down (it waited once more after the last attempt).
+- `timeToString` throws a `RangeError` for an unknown format (it returned `undefined`).
+- `Timer` uses the default interval when it's not a positive number (the time became `NaN`), and `.add()`/`.setUpdateFormat()` update the html element right away.
+
+## Development
+
+- The tests are type-checked (`pnpm run typecheck`, also in the CI).
+- The published package is checked after the build (`pnpm run check:package`, also in the CI and before publishing): it's installed in a temporary project, loaded as an ES module, as CommonJS, and with the script tag build, and type-checked with the `node16`, `nodenext`, and `bundler` module settings.
+- The `Timer` and `Timeout` unit tests use fake timers (about 5 seconds faster), and the coverage thresholds were raised.
+- The CI workflow only gets read access to the repository contents.
+
 # v8.0.0 - 14/11/2026
 
 ## Changed

@@ -1,23 +1,46 @@
 // ---------- String Utilities ---------- //
 
+// the latin letters that don't decompose into a base letter and a diacritic (so stripping the diacritics doesn't take care of them)
+const LATIN_LETTERS: Record<string, string> = {
+    ß: "ss",
+    æ: "ae",
+    œ: "oe",
+    ø: "o",
+    ł: "l",
+    đ: "d",
+    ð: "d",
+    þ: "th",
+    ħ: "h",
+    ŧ: "t",
+    ı: "i",
+};
+
 /**
  * Converts a string to a URL-friendly slug.
- * Lowercases, strips diacritics, collapses non-alphanumerics into single hyphens, and trims edges.
+ * Lowercases, strips diacritics (and writes letters like `ß`, `æ` or `ł` as `ss`, `ae` or `l`), collapses non-alphanumerics into single hyphens, and trims edges.
+ * Other scripts (like Greek, Cyrillic, or Chinese) aren't transliterated, so they're dropped.
  */
 export function slugify(str: string): string {
-    return str
-        .normalize("NFKD")
-        .replace(/\p{M}/gu, "")
-        .toLowerCase()
-        .trim()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "");
+    return (
+        str
+            .normalize("NFKD")
+            .replace(/\p{M}/gu, "")
+            .toLowerCase()
+            // (regression: they were dropped, so 'Straße' was 'stra-e')
+            .replace(/[ßæœøłđðþħŧı]/g, (letter) => LATIN_LETTERS[letter])
+            .trim()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "")
+    );
 }
 
 /**
  * Truncates `str` so the result is at most `length` characters long.
  * The ellipsis (default `"..."`) is included in the length budget. If the input
  * already fits, it's returned unchanged.
+ *
+ * The length is in UTF-16 code units (like `str.length`), and a character that takes two of them (like an emoji) is never cut in half,
+ * so the result can be one shorter than `length`.
  */
 export function truncate(
     str: string,
@@ -28,9 +51,23 @@ export function truncate(
         return str;
     }
     if (length <= ellipsis.length) {
-        return ellipsis.slice(0, Math.max(0, length));
+        return sliceStart(ellipsis, Math.max(0, length));
     }
-    return str.slice(0, length - ellipsis.length) + ellipsis;
+    return sliceStart(str, length - ellipsis.length) + ellipsis;
+}
+
+/**
+ * The start of `str`, up to `end` (in UTF-16 code units), without cutting a surrogate pair in half (regression: an emoji cut in half left an invalid character).
+ */
+function sliceStart(str: string, end: number) {
+    const last = str.charCodeAt(end - 1);
+
+    // a high surrogate is the first half of a pair, it's not a character on its own
+    if (last >= 0xd800 && last <= 0xdbff) {
+        return str.slice(0, end - 1);
+    }
+
+    return str.slice(0, end);
 }
 
 /**
@@ -40,7 +77,11 @@ export function capitalize(str: string): string {
     if (str.length === 0) {
         return str;
     }
-    return str[0].toUpperCase() + str.slice(1);
+
+    // the whole first character, which can take two UTF-16 code units (regression: only the first half of it was taken)
+    const first = String.fromCodePoint(str.codePointAt(0)!);
+
+    return first.toUpperCase() + str.slice(first.length);
 }
 
 /**
@@ -70,6 +111,8 @@ const DEFAULT_ALPHABET =
  * Generates a random string of `length` characters drawn uniformly from `alphabet`.
  * Defaults to URL-safe alphanumerics. Returns an empty string if `length < 1` or
  * the alphabet is empty.
+ *
+ * It uses `Math.random()`, which isn't cryptographically secure: don't use it for secrets (like tokens or passwords).
  */
 export function randomString(
     length: number,

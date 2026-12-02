@@ -86,7 +86,8 @@
         "build:clean": "rimraf build/ temp/ && rimraf --glob \"source/**/*.js\"",
         "build:tsc": "tsc",
         "build:rollup": "rollup --config rollup.config.mjs",
-        "test": "npm-run-all --serial build:tsc format:check lint unit e2e",
+        "test": "npm-run-all --serial build:tsc typecheck format:check lint unit e2e",
+        "typecheck": "tsc --project tsconfig.test.json",
         "unit": "vitest run",
         "unit:w": "vitest",
         "e2e": "npm-run-all --serial e2e:build e2e:test",
@@ -95,13 +96,14 @@
         "e2e:install": "playwright install chromium --with-deps",
         "e2e:test": "playwright test tests",
         "e2e:ui": "playwright test tests --ui",
-        "lint": "eslint source tests dev",
+        "lint": "eslint source tests dev scripts",
+        "check:package": "node scripts/check_package.js",
         "documentation": "npm-run-all --serial documentation:*",
         "documentation:clean": "rimraf docs/",
         "documentation:build": "typedoc --plugin typedoc-plugin-markdown --out docs/ source/index.ts --name Utilities --readme none --intentionallyNotExported FileInfo",
         "format:check": "prettier --check \"**/*.{html,css,json,js,ts,tsx,md}\"",
         "format:run": "prettier --write \"**/*.{html,css,json,js,ts,tsx,md}\"",
-        "everything": "npm-run-all --serial test build documentation",
+        "everything": "npm-run-all --serial test build check:package documentation",
         "prepublishOnly": "npm run everything"
     }
 }

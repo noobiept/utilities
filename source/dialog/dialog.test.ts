@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from "vitest";
-import { Dialog, DialogButtons, DialogPosition } from "./dialog";
+import { Dialog, DialogButtons, DialogPosition } from "./dialog.js";
 
 // keeps track of the opened dialogs ('clearMocks' resets it before each test)
 const openSpy = vi.spyOn(Dialog.prototype, "open");
@@ -10,7 +10,7 @@ beforeEach(() => {
 
 afterEach(() => {
     // close the dialogs a test left opened, otherwise their keyboard listeners (on the document) react to the next tests' key events
-    openSpy.mock.contexts.forEach((dialog) => dialog.close());
+    openSpy.mock.contexts.forEach((dialog) => (dialog as Dialog).close());
 });
 
 function keyboardEvent(
@@ -414,6 +414,45 @@ describe("Dialog", () => {
 
         const container = document.querySelector(".dialog");
         expect(container?.id).toBe(id);
+    });
+
+    test("Is a dialog for assistive technologies, named after its title and described by its body (regression: it was a plain group of text).", () => {
+        const dialog = new Dialog({ title: "The title", body: "The body" });
+        dialog.open();
+
+        const container = dialog.container;
+        expect(container.getAttribute("role")).toBe("dialog");
+        expect(container.getAttribute("aria-modal")).toBe("true");
+        expect(
+            document.getElementById(container.getAttribute("aria-labelledby")!)
+        ).toBe(dialog.title);
+        expect(
+            document.getElementById(container.getAttribute("aria-describedby")!)
+        ).toBe(dialog.body);
+
+        // still the same elements after changing the content
+        dialog.setTitle(document.createElement("span"));
+        dialog.setBody("Another body");
+        expect(container.getAttribute("aria-labelledby")).toBe(dialog.title.id);
+        expect(container.getAttribute("aria-describedby")).toBe(dialog.body.id);
+    });
+
+    test("A non-modal dialog isn't marked as modal for assistive technologies.", () => {
+        const dialog = new Dialog({ title: "", body: "", modal: false });
+
+        expect(dialog.container.getAttribute("role")).toBe("dialog");
+        expect(dialog.container.hasAttribute("aria-modal")).toBe(false);
+    });
+
+    test("Each dialog has its own title/body ids.", () => {
+        const first = new Dialog({ title: "", body: "" });
+        const second = new Dialog({ title: "", body: "" });
+        const ids = [first, second].flatMap((dialog) => [
+            dialog.title.id,
+            dialog.body.id,
+        ]);
+
+        expect(new Set(ids).size).toBe(4);
     });
 
     test("The 'escape' and 'enter' keys close a modal dialog.", () => {

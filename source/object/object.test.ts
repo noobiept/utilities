@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { createEnum, deepClone } from "./object";
+import { createEnum, deepClone } from "./object.js";
 
 describe("deepClone", () => {
     test("with valid arguments.", () => {

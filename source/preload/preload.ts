@@ -17,7 +17,17 @@ export type PreloadEvent =
 // supported file types
 const FileInfo = {
     image: {
-        extensions: ["png", "jpg", "jpeg"],
+        extensions: [
+            "png",
+            "jpg",
+            "jpeg",
+            "gif",
+            "webp",
+            "avif",
+            "svg",
+            "bmp",
+            "ico",
+        ],
         responseType: "blob",
     },
     json: {
@@ -29,12 +39,17 @@ const FileInfo = {
         responseType: "text",
     },
     audio_ogg: {
-        extensions: ["ogg"],
+        extensions: ["ogg", "oga", "opus"],
         responseType: "arraybuffer",
     },
     audio_mp3: {
         extensions: ["mp3"],
         responseType: "arraybuffer",
+    },
+    // the other audio formats, with the type the server sends
+    audio: {
+        extensions: ["wav", "m4a", "aac", "flac", "weba"],
+        responseType: "blob",
     },
 } as const;
 
@@ -89,9 +104,16 @@ function getType(file: string): FileInfoType {
  *         ];
  *     preload.loadManifest( manifest );
  *
+ * File types (from the extension, unless the `type` is given, anything else is loaded as `text`):
+ *
+ * - `image` (png, jpg, jpeg, gif, webp, avif, svg, bmp, ico) -- an `HTMLImageElement`
+ * - `json` (json) -- the parsed value
+ * - `text` (txt) -- a string
+ * - `audio_ogg` (ogg, oga, opus), `audio_mp3` (mp3), and `audio` (wav, m4a, aac, flac, weba) -- an `HTMLAudioElement`
+ *
  * Events:
  *
- * - `complete` -- `listener( data: { failed_ids: string[]; loaded_ids: string[]; } );`
+ * - `complete` -- `listener( data: { failed_ids: string[]; loaded_ids: string[]; } );` (also for an empty manifest, right after the call)
  * - `error` -- `listener( data: { id: string; event: ProgressEvent; status: number; error?: Error; } );` (any file that failed to load: a network error where the `status` is 0, an HTTP error status, or a file that couldn't be parsed/decoded with the reason in `error`)
  * - `abort` -- `listener( data: { id: string; event; } );`
  * - `progress` -- `listener( progress: number );`
@@ -252,13 +274,56 @@ export class Preload extends EventDispatcher<PreloadEvent> {
      * @param id The id to be used later on to get the element.
      * @param path Path to the file.
      * @param typeId Type of the file to load. If not provided then it will try to determine the type from the file extension.
+     * @throws If the path isn't a valid url, or the type isn't one of the supported ones (then nothing is loaded).
      */
     load(id: string, path: string, typeId?: FileInfoType) {
-        this._total_items++;
+        this.loadManifest([{ id, path, type: typeId }]);
+    }
 
+    /**
+     * Load several files.
+     * With an empty manifest the `complete` event is still dispatched (right after this call, unless other files are loading, then it's dispatched with them).
+     *
+     * @throws If a path isn't a valid url, or a type isn't one of the supported ones (then none of the files is loaded).
+     */
+    loadManifest(manifest: ManifestData) {
+        // set up all the requests before sending any, so an invalid file throws without leaving the others behind, or being counted (regression: the 'complete' event never came)
+        const requests = manifest.map((info) =>
+            this._create_request(info.id, info.path, info.type)
+        );
+
+        if (requests.length === 0) {
+            // a microtask, so it comes after this call (like with the files), and with the files that started loading right after it (regression: it never came)
+            if (this._total_items === 0) {
+                queueMicrotask(() => {
+                    if (this._total_items === 0) {
+                        this._loading_complete();
+                    }
+                });
+            }
+            return;
+        }
+
+        // all the files are counted before any is sent, so the 'complete' event comes after the last one
+        this._total_items += requests.length;
+        requests.forEach((request) => request.send());
+    }
+
+    /**
+     * Set up the request that loads a file (without sending it).
+     */
+    private _create_request(id: string, path: string, typeId?: FileInfoType) {
         const type = typeId ?? getType(path);
+
+        if (!Object.prototype.hasOwnProperty.call(FileInfo, type)) {
+            throw new TypeError(
+                `Preload: unknown file type '${type}' (of the file '${id}').`
+            );
+        }
+
         const request = new XMLHttpRequest();
 
+        // throws when the path isn't a valid url
         request.open("get", path, true);
         request.responseType = FileInfo[type].responseType;
 
@@ -294,6 +359,9 @@ export class Preload extends EventDispatcher<PreloadEvent> {
                 }
 
                 const response = request.response;
+                const onAudio = (audio: HTMLAudioElement) => {
+                    this._loaded(id, audio);
+                };
 
                 switch (type) {
                     case "image":
@@ -306,24 +374,22 @@ export class Preload extends EventDispatcher<PreloadEvent> {
 
                     case "audio_mp3":
                         this.loadAudio(
-                            response,
-                            "audio/mpeg",
-                            (audio) => {
-                                this._loaded(id, audio);
-                            },
+                            new Blob([response], { type: "audio/mpeg" }),
+                            onAudio,
                             fail
                         );
                         break;
 
                     case "audio_ogg":
                         this.loadAudio(
-                            response,
-                            "audio/ogg",
-                            (audio) => {
-                                this._loaded(id, audio);
-                            },
+                            new Blob([response], { type: "audio/ogg" }),
+                            onAudio,
                             fail
                         );
+                        break;
+
+                    case "audio":
+                        this.loadAudio(response, onAudio, fail);
                         break;
 
                     default:
@@ -334,16 +400,7 @@ export class Preload extends EventDispatcher<PreloadEvent> {
             false
         );
 
-        request.send();
-    }
-
-    /**
-     * Load several files.
-     */
-    loadManifest(manifest: ManifestData) {
-        manifest.forEach((info) => {
-            this.load(info.id, info.path, info.type);
-        });
+        return request;
     }
 
     /**
@@ -357,13 +414,10 @@ export class Preload extends EventDispatcher<PreloadEvent> {
      * Load an audio resource.
      */
     private loadAudio(
-        response: any,
-        blobType: "audio/mpeg" | "audio/ogg",
+        blob: Blob,
         onLoad: (audio: HTMLAudioElement) => void,
         onError: (error: Error) => void
     ) {
-        const blob = new Blob([response], { type: blobType });
-
         // the object url needs to outlive this function — the audio element keeps streaming from it (on replay/seek), so it's only revoked on error
         const objectUrl = URL.createObjectURL(blob);
         const audio = new Audio();

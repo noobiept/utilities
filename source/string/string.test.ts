@@ -7,7 +7,7 @@ import {
     escapeRegExp,
     randomString,
     template,
-} from "./string";
+} from "./string.js";
 
 describe("slugify", () => {
     test("lowercases and joins words with hyphens.", () => {
@@ -31,6 +31,13 @@ describe("slugify", () => {
     test("returns an empty string for input with no alphanumerics.", () => {
         expect(slugify("---")).toBe("");
         expect(slugify("")).toBe("");
+    });
+
+    test("writes out the latin letters that don't have a diacritic to strip (regression: they were dropped, so 'Straße' was 'stra-e').", () => {
+        expect(slugify("Łódź Straße Ærø")).toBe("lodz-strasse-aero");
+        expect(slugify("Þór Œuvre ĦAŦ Kırmızı Đorđe Ðað")).toBe(
+            "thor-oeuvre-hat-kirmizi-dorde-dad"
+        );
     });
 });
 
@@ -58,6 +65,14 @@ describe("truncate", () => {
         expect(truncate("hello world", -1)).toBe("");
         expect(truncate("hello world", -5)).toBe("");
     });
+
+    test("doesn't cut an emoji in half, so the result can be one shorter (regression: it left half of it, an invalid character).", () => {
+        expect(truncate("ab👍cd", 3, "")).toBe("ab");
+        expect(truncate("ab👍cd", 4, "")).toBe("ab👍");
+        expect(truncate("ab👍cdef", 6)).toBe("ab...");
+        expect(truncate("hello", 1, "👉👉")).toBe("");
+        expect(truncate("hello", 3, "👉👉")).toBe("👉");
+    });
 });
 
 describe("capitalize", () => {
@@ -73,6 +88,12 @@ describe("capitalize", () => {
 
     test("returns an empty string unchanged.", () => {
         expect(capitalize("")).toBe("");
+    });
+
+    test("uppercases a first character that takes two UTF-16 code units (regression: it only took the first half of it).", () => {
+        // the Deseret letters are outside of the basic plane, with an uppercase/lowercase pair
+        expect(capitalize("𐐨𐐯")).toBe("𐐀𐐯");
+        expect(capitalize("👍 ok")).toBe("👍 ok");
     });
 });
 

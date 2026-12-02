@@ -6,6 +6,9 @@ on:
             - master
     pull_request:
 
+permissions:
+    contents: read
+
 jobs:
     build:
         runs-on: ubuntu-24.04
@@ -21,6 +24,8 @@ jobs:
             - run: pnpm install
             - run: pnpm run e2e:install
             - run: pnpm run build
+            - run: pnpm run check:package
+            - run: pnpm run typecheck
             - run: pnpm run format:check
             - run: pnpm run lint
             - run: pnpm run unit

@@ -18,6 +18,14 @@
     border: 1px solid rgba(0, 0, 0, 0.2);
     border-radius: 5px;
     z-index: 101;
+
+    /* it stays within the window, a long body scrolls instead (with the title and the buttons still in view) */
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    max-width: 100vw;
+    max-height: 100vh;
+    max-height: 100dvh;
 }
 
 /* a modal dialog takes the focus when opened, it's not a control so it doesn't need the outline */
@@ -49,6 +57,9 @@
 
 .dialog hr {
     border-color: rgba(0, 0, 0, 0.2);
+    /* the default horizontal 'auto' margins would shrink it to nothing in the flex layout */
+    margin-left: 0;
+    margin-right: 0;
 }
 
 .dialogTitle {
@@ -62,6 +73,7 @@
 
 .dialogBody {
     margin: 20px 5px;
+    overflow: auto;
 }
 
 .dialogButtons {
