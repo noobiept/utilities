@@ -49,6 +49,28 @@ await sleep(500); // promise-based delay
 ```
 
 ```ts
+import { pollUntil, withTimeout } from "@drk4/utilities";
+
+// give up on a slow request after 5 seconds (the function gets a signal, so the request is aborted as well)
+const response = await withTimeout(
+    (signal) => fetch("/api/data", { signal }),
+    5000
+);
+
+// poll until the job is done, and let the user cancel it
+const controller = new AbortController();
+cancelButton.onclick = () => controller.abort();
+
+const job = await pollUntil(
+    (signal) =>
+        fetch("/api/job", { signal })
+            .then((r) => r.json())
+            .then((job) => job.done && job),
+    { interval: 1000, timeout: 60_000, signal: controller.signal }
+);
+```
+
+```ts
 import { deferred } from "@drk4/utilities";
 
 // a promise you can resolve/reject from the outside
@@ -155,7 +177,7 @@ Check `package.json` scripts section for more information.
 
 # Release
 
-1. Run `pnpm run everything` (tests, build and documentation), and try the dev pages (`pnpm run dev`) in the different browsers.
+1. Run `pnpm run everything` (tests in Chromium, Firefox and WebKit, build, package check and documentation), and try the dev pages (`pnpm run dev`) in the different browsers.
 2. Update the version in `package.json` and the `CHANGELOG.md`, and commit.
 3. Tag the commit and push it (`git tag vX.Y.Z` and `git push origin master vX.Y.Z`).
 4. The `release` workflow stages the package on npm (with provenance), then approve it on [npmjs.com](https://www.npmjs.com/package/@drk4/utilities) to publish it.

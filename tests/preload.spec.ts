@@ -158,9 +158,16 @@ test.describe("Preload", () => {
 
             for (const time of [5, 0]) {
                 audio.currentTime = time;
-                await new Promise((resolve) =>
-                    audio.addEventListener("canplay", resolve, { once: true })
-                );
+                await new Promise((resolve) => {
+                    audio.addEventListener("canplay", resolve, { once: true });
+
+                    // WebKit doesn't fire 'canplay' again for an audio that is buffered already
+                    audio.addEventListener(
+                        "seeked",
+                        () => setTimeout(resolve, 200),
+                        { once: true }
+                    );
+                });
             }
 
             return events;

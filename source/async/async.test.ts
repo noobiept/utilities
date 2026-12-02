@@ -515,6 +515,236 @@ describe("long delays", () => {
     });
 });
 
+describe("cancellation (AbortSignal)", () => {
+    /**
+     * A promise that never settles on its own (like a request that hangs).
+     */
+    const hang = () => new Promise<never>(() => {});
+
+    describe("sleep", () => {
+        test("rejects with the signal's reason when it aborts, instead of resolving.", async () => {
+            const controller = new AbortController();
+            const reason = new Error("canceled");
+            const promise = sleep(100, { signal: controller.signal });
+            const rejection = expect(promise).rejects.toBe(reason);
+
+            await vi.advanceTimersByTimeAsync(50);
+            controller.abort(reason);
+            await rejection;
+        });
+
+        test("rejects right away with an already aborted signal (an 'AbortError' by default).", async () => {
+            const promise = sleep(100, { signal: AbortSignal.abort() });
+
+            await expect(promise).rejects.toMatchObject({ name: "AbortError" });
+            expect(vi.getTimerCount()).toBe(0);
+        });
+
+        test("aborting after it resolved doesn't change anything.", async () => {
+            const controller = new AbortController();
+            const promise = sleep(100, { signal: controller.signal });
+
+            await vi.advanceTimersByTimeAsync(100);
+            controller.abort();
+            await expect(promise).resolves.toBeUndefined();
+        });
+    });
+
+    describe("withTimeout", () => {
+        test("a function task gets a signal that aborts when the time runs out.", async () => {
+            let taskSignal: AbortSignal | undefined;
+            const promise = withTimeout((signal) => {
+                taskSignal = signal;
+                return hang();
+            }, 100);
+            const rejection =
+                expect(promise).rejects.toBeInstanceOf(TimeoutError);
+
+            expect(taskSignal?.aborted).toBe(false);
+            await vi.advanceTimersByTimeAsync(100);
+            await rejection;
+            expect(taskSignal?.aborted).toBe(true);
+            expect(taskSignal?.reason).toBeInstanceOf(TimeoutError);
+        });
+
+        test("the task's signal doesn't abort when it settles in time (a response body could still be read).", async () => {
+            let taskSignal: AbortSignal | undefined;
+            const promise = withTimeout(async (signal) => {
+                taskSignal = signal;
+                return "ok";
+            }, 100);
+
+            await expect(promise).resolves.toBe("ok");
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(taskSignal?.aborted).toBe(false);
+        });
+
+        test("rejects with the caller's signal reason when it aborts, and aborts the task's signal.", async () => {
+            const controller = new AbortController();
+            const reason = new Error("canceled");
+            let taskSignal: AbortSignal | undefined;
+            const promise = withTimeout(
+                (signal) => {
+                    taskSignal = signal;
+                    return hang();
+                },
+                1000,
+                { signal: controller.signal }
+            );
+            const rejection = expect(promise).rejects.toBe(reason);
+
+            controller.abort(reason);
+            await rejection;
+            expect(taskSignal?.reason).toBe(reason);
+        });
+
+        test("doesn't call the task with an already aborted signal.", async () => {
+            const task = vi.fn(hang);
+            const promise = withTimeout(task, 1000, {
+                signal: AbortSignal.abort(),
+            });
+
+            await expect(promise).rejects.toMatchObject({ name: "AbortError" });
+            expect(task).not.toHaveBeenCalled();
+        });
+
+        test("a task that throws rejects with its error.", async () => {
+            const promise = withTimeout(() => {
+                throw new Error("failed");
+            }, 1000);
+
+            await expect(promise).rejects.toThrow("failed");
+        });
+
+        test("the timeout message can be given as an option, or as a string.", async () => {
+            const options = withTimeout(hang(), 10, { message: "options" });
+            const string = withTimeout(hang(), 10, "string");
+            const rejections = [
+                expect(options).rejects.toThrow("options"),
+                expect(string).rejects.toThrow("string"),
+            ];
+
+            await vi.advanceTimersByTimeAsync(10);
+            await Promise.all(rejections);
+        });
+    });
+
+    describe("retry", () => {
+        test("stops retrying when the signal aborts during the delay.", async () => {
+            const controller = new AbortController();
+            const reason = new Error("canceled");
+            const onError = vi.fn();
+            const fn = vi.fn(async () => {
+                throw new Error("fails");
+            });
+            const promise = retry(fn, {
+                attempts: 5,
+                delay: 100,
+                onError,
+                signal: controller.signal,
+            });
+            const rejection = expect(promise).rejects.toBe(reason);
+
+            await vi.advanceTimersByTimeAsync(50);
+            controller.abort(reason);
+            await rejection;
+
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(fn).toHaveBeenCalledTimes(1);
+            expect(onError).toHaveBeenCalledTimes(1);
+        });
+
+        test("rejects right away when the signal aborts during an attempt, which isn't counted as failed.", async () => {
+            const controller = new AbortController();
+            const reason = new Error("canceled");
+            const onError = vi.fn();
+            const fn = vi.fn(hang);
+            const promise = retry(fn, {
+                attempts: 5,
+                onError,
+                signal: controller.signal,
+            });
+            const rejection = expect(promise).rejects.toBe(reason);
+
+            controller.abort(reason);
+            await rejection;
+            expect(fn).toHaveBeenCalledTimes(1);
+            expect(onError).not.toHaveBeenCalled();
+        });
+
+        test("doesn't call 'fn' with an already aborted signal, nor give it any argument otherwise.", async () => {
+            const fn = vi.fn(async () => "ok");
+
+            await expect(
+                retry(fn, { attempts: 3, signal: AbortSignal.abort() })
+            ).rejects.toMatchObject({ name: "AbortError" });
+            expect(fn).not.toHaveBeenCalled();
+
+            await expect(retry(fn, { attempts: 3 })).resolves.toBe("ok");
+            expect(fn).toHaveBeenCalledWith();
+        });
+    });
+
+    describe("pollUntil", () => {
+        test("the check gets a signal that aborts when the time runs out (so a hung request can be canceled).", async () => {
+            const signals: AbortSignal[] = [];
+            const promise = pollUntil(
+                (signal) => {
+                    signals.push(signal);
+                    return hang();
+                },
+                { interval: 10, timeout: 100 }
+            );
+            const rejection =
+                expect(promise).rejects.toBeInstanceOf(TimeoutError);
+
+            await vi.advanceTimersByTimeAsync(100);
+            await rejection;
+            expect(signals).toHaveLength(1);
+            expect(signals[0].reason).toBeInstanceOf(TimeoutError);
+        });
+
+        test("stops polling when the signal aborts between checks.", async () => {
+            const controller = new AbortController();
+            const reason = new Error("canceled");
+            const check = vi.fn(() => false);
+            const promise = pollUntil(check, {
+                interval: 100,
+                timeout: Infinity,
+                signal: controller.signal,
+            });
+            const rejection = expect(promise).rejects.toBe(reason);
+
+            await vi.advanceTimersByTimeAsync(150);
+            expect(check).toHaveBeenCalledTimes(2);
+
+            controller.abort(reason);
+            await rejection;
+
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(check).toHaveBeenCalledTimes(2);
+        });
+
+        test("aborts the running check's signal when the caller's signal aborts.", async () => {
+            const controller = new AbortController();
+            const reason = new Error("canceled");
+            let checkSignal: AbortSignal | undefined;
+            const promise = pollUntil(
+                (signal) => {
+                    checkSignal = signal;
+                    return hang();
+                },
+                { interval: 10, timeout: 1000, signal: controller.signal }
+            );
+            const rejection = expect(promise).rejects.toBe(reason);
+
+            controller.abort(reason);
+            await rejection;
+            expect(checkSignal?.reason).toBe(reason);
+        });
+    });
+});
+
 describe("TimeoutError", () => {
     test("has the right name and instanceof.", () => {
         const err = new TimeoutError("custom");

@@ -13,35 +13,121 @@ export class TimeoutError extends Error {
 }
 
 /**
- * Returns a promise that resolves after `ms` milliseconds (an `Infinity` delay never resolves).
+ * Calls `callback` with the abort reason once the `signal` aborts (right away if it's aborted already).
+ * Returns a function that stops listening.
  */
-export function sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => longTimeout(resolve, ms));
+function onAbort(
+    signal: AbortSignal | undefined,
+    callback: (reason: unknown) => void
+): () => void {
+    if (!signal) {
+        return () => {};
+    }
+
+    if (signal.aborted) {
+        callback(signal.reason);
+        return () => {};
+    }
+
+    const listener = () => callback(signal.reason);
+    signal.addEventListener("abort", listener, { once: true });
+
+    return () => signal.removeEventListener("abort", listener);
+}
+
+export interface SleepOptions {
+    /** Stops waiting: the promise rejects with the signal's reason (an `AbortError` `DOMException` by default). */
+    signal?: AbortSignal;
 }
 
 /**
- * Resolves with the value of `promise` if it settles before `ms` elapses,
+ * Returns a promise that resolves after `ms` milliseconds (an `Infinity` delay never resolves).
+ * It can be canceled with an `AbortSignal`.
+ */
+export function sleep(ms: number, options: SleepOptions = {}): Promise<void> {
+    const { signal } = options;
+
+    return new Promise((resolve, reject) => {
+        if (signal?.aborted) {
+            reject(signal.reason);
+            return;
+        }
+
+        const cancel = longTimeout(() => {
+            stopListening();
+            resolve();
+        }, ms);
+        const stopListening = onAbort(signal, (reason) => {
+            cancel();
+            reject(reason);
+        });
+    });
+}
+
+export interface WithTimeoutOptions {
+    /** The message of the `TimeoutError`. */
+    message?: string;
+    /** Stops waiting: the promise rejects with the signal's reason (an `AbortError` `DOMException` by default), and the signal given to `task` aborts. */
+    signal?: AbortSignal;
+}
+
+/**
+ * Resolves with the value of `task` if it settles before `ms` elapses,
  * otherwise rejects with a `TimeoutError`. An `Infinity` timeout never rejects.
+ *
+ * `task` is either a promise, or a function that returns one (or a value). The function gets an `AbortSignal`
+ * that aborts when the time runs out (with the `TimeoutError` as the reason) or `options.signal` aborts,
+ * so what it does can be canceled as well (a `fetch()` request, for example):
+ *
+ *     const response = await withTimeout((signal) => fetch(url, { signal }), 5000);
+ *
+ * The third argument can also be just the `TimeoutError` message.
  */
 export function withTimeout<T>(
-    promise: PromiseLike<T>,
+    task: PromiseLike<T> | ((signal: AbortSignal) => PromiseLike<T> | T),
     ms: number,
-    message?: string
+    options: string | WithTimeoutOptions = {}
 ): Promise<T> {
+    const { message, signal } =
+        typeof options === "string" ? { message: options } : options;
+
     return new Promise<T>((resolve, reject) => {
-        const cancel = longTimeout(() => {
-            reject(new TimeoutError(message));
+        // without calling the task, since it's canceled already
+        if (signal?.aborted) {
+            reject(signal.reason);
+            return;
+        }
+
+        // for the task, it aborts when the time runs out or the caller's signal aborts
+        const controller = new AbortController();
+
+        const settle = (callback: () => void) => {
+            cancelTimeout();
+            stopListening();
+            callback();
+        };
+        const giveUp = (reason: unknown) => {
+            settle(() => reject(reason));
+            controller.abort(reason);
+        };
+
+        const cancelTimeout = longTimeout(() => {
+            giveUp(new TimeoutError(message));
         }, ms);
+        const stopListening = onAbort(signal, giveUp);
+
+        let promise: PromiseLike<T> | T;
+        try {
+            promise =
+                typeof task === "function" ? task(controller.signal) : task;
+        } catch (error) {
+            settle(() => reject(error));
+            return;
+        }
 
         Promise.resolve(promise).then(
-            (value) => {
-                cancel();
-                resolve(value);
-            },
-            (err) => {
-                cancel();
-                reject(err);
-            }
+            (value) => settle(() => resolve(value)),
+            (error) => settle(() => reject(error))
         );
     });
 }
@@ -77,17 +163,20 @@ export interface RetryOptions {
     backoff?: number;
     /** Called with the error and the (1-indexed) attempt number after each failure. */
     onError?: (error: unknown, attempt: number) => void;
+    /** Stops retrying: the promise rejects with the signal's reason (an `AbortError` `DOMException` by default), right away (without waiting for an attempt that is still running, give the signal to `fn` as well to cancel it). */
+    signal?: AbortSignal;
 }
 
 /**
  * Runs `fn`, retrying on rejection up to `attempts` times. Returns the first
  * successful result. If every attempt fails, the last error is re-thrown.
+ * It can be canceled with an `AbortSignal` (`options.signal`).
  */
 export async function retry<T>(
     fn: () => Promise<T> | T,
     options: RetryOptions
 ): Promise<T> {
-    const { delay = 0, backoff = 1, onError } = options;
+    const { delay = 0, backoff = 1, onError, signal } = options;
     const attempts = Math.floor(options.attempts);
 
     // written this way so 'NaN' fails the check as well (regression: it threw 'undefined' without calling 'fn')
@@ -99,8 +188,14 @@ export async function retry<T>(
 
     for (let i = 1; i <= attempts; i++) {
         try {
-            return await fn();
+            // stops waiting for the attempt when the signal aborts (the arrow function, so 'fn' isn't given the internal signal, which could change what it does)
+            return await withTimeout(() => fn(), Infinity, { signal });
         } catch (err) {
+            // it was canceled, that's not a failed attempt
+            if (signal?.aborted) {
+                throw signal.reason;
+            }
+
             lastError = err;
             onError?.(err, i);
 
@@ -108,7 +203,7 @@ export async function retry<T>(
                 break;
             }
             if (currentDelay > 0) {
-                await sleep(currentDelay);
+                await sleep(currentDelay, { signal });
             }
             currentDelay *= backoff;
         }
@@ -122,27 +217,38 @@ export interface PollOptions {
     interval: number;
     /** Total milliseconds before giving up and rejecting with a `TimeoutError` (including a check that is still running). The last check is at the deadline. Use `Infinity` to never give up. */
     timeout: number;
+    /** Stops polling: the promise rejects with the signal's reason (an `AbortError` `DOMException` by default), and the signal given to the running `check` aborts. */
+    signal?: AbortSignal;
 }
 
 /**
  * Calls `check` repeatedly until it returns a truthy value (which is then returned),
- * or until `timeout` is exceeded (rejects with `TimeoutError`).
+ * or until `timeout` is exceeded (rejects with `TimeoutError`). A `check` that rejects/throws stops the polling, with its error.
+ *
+ * `check` gets an `AbortSignal` that aborts when `pollUntil` gives up on it (when the time runs out, with the `TimeoutError` as the reason,
+ * or `options.signal` aborts), so what it does can be canceled as well (a `fetch()` request, for example):
+ *
+ *     const job = await pollUntil(
+ *         (signal) => fetch(url, { signal }).then((response) => response.json()).then((job) => job.done && job),
+ *         { interval: 1000, timeout: 60000 }
+ *     );
  */
 export async function pollUntil<T>(
-    check: () =>
-        Promise<T | false | null | undefined> | T | false | null | undefined,
+    check: (
+        signal: AbortSignal
+    ) => Promise<T | false | null | undefined> | T | false | null | undefined,
     options: PollOptions
 ): Promise<T> {
-    const { interval, timeout } = options;
+    const { interval, timeout, signal } = options;
     // 'performance.now()' instead of 'Date.now()', so a change to the system clock doesn't move the deadline
     const deadline = performance.now() + timeout;
 
     while (true) {
-        // a check that never settles (a hung request, for example) still times out
+        // a check that never settles (a hung request, for example) still times out, and its signal aborts
         const result = await withTimeout(
-            Promise.resolve(check()),
+            check,
             Math.max(deadline - performance.now(), 0),
-            "pollUntil timed out"
+            { message: "pollUntil timed out", signal }
         );
         if (result) {
             return result as T;
@@ -154,7 +260,7 @@ export async function pollUntil<T>(
         }
 
         // without sleeping past the deadline, so the last check is right at it (a check that settles right away still counts there)
-        await sleep(Math.min(interval, remaining));
+        await sleep(Math.min(interval, remaining), { signal });
     }
 }
 

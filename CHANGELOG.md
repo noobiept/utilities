@@ -4,8 +4,14 @@
 
 # Unreleased
 
+## Added
+
+- `sleep`, `retry`, and `pollUntil` can be canceled with an `AbortSignal` (the `signal` option): they reject with its reason right away (an `AbortError` by default), without waiting for a delay or an attempt/check that is still running.
+- `withTimeout` also takes a function, which gets an `AbortSignal` that aborts when the time runs out (with the `TimeoutError` as the reason), so the work can be canceled as well (`withTimeout((signal) => fetch(url, { signal }), 5000)`). Its third argument can now be options (`{ message, signal }`), a string is still the message.
+
 ## Changed
 
+- ❗ `pollUntil` gives the `check` an `AbortSignal` that aborts when it gives up on it (when the time runs out, or the `signal` option aborts), so a request that hangs can be canceled. A `check` function with parameters of its own now gets the signal as its first one, wrap it in an arrow function to keep it as it was (`() => isReady()`).
 - ❗ `Preload` now recognizes more image (`gif`, `webp`, `avif`, `svg`, `bmp`, `ico`) and audio (`oga`, `opus` as `audio_ogg`, and a new `audio` type for `wav`, `m4a`, `aac`, `flac`, `weba`) extensions, which were loaded as text. To keep loading one of them as text (the markup of an `svg` file, for example), give it the `text` type.
 - ❗ `slugify` now writes out the latin letters that don't have a diacritic to strip (`ß`, `æ`, `œ`, `ø`, `ł`, `đ`, `ð`, `þ`, `ħ`, `ŧ`, `ı`), instead of dropping them (`Straße` is `strasse` instead of `stra-e`), so some slugs change.
 - `Dialog` now has the `dialog` role (and `aria-modal` when it's modal), named after its title and described by its body, for assistive technologies.
@@ -32,6 +38,7 @@
 
 - The tests are type-checked (`pnpm run typecheck`, also in the CI).
 - The published package is checked after the build (`pnpm run check:package`, also in the CI and before publishing): it's installed in a temporary project, loaded as an ES module, as CommonJS, and with the script tag build, and type-checked with the `node16`, `nodenext`, and `bundler` module settings.
+- The e2e tests run in Chromium, Firefox, and WebKit (they ran only in Chromium).
 - The `Timer` and `Timeout` unit tests use fake timers (about 5 seconds faster), and the coverage thresholds were raised.
 - The CI workflow only gets read access to the repository contents.
 

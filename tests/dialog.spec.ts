@@ -70,8 +70,10 @@ test.describe("Dialog", () => {
     test("Should keep the keyboard away from the page behind a modal dialog.", async ({
         page,
     }) => {
+        // opened from the keyboard, since Safari doesn't focus a button that is clicked (so there would be no focus to give back)
         const opener = page.locator("#OpenModalDialog");
-        await opener.click();
+        await opener.focus();
+        await page.keyboard.press("Enter");
         await expect(page.locator(".dialog")).toBeVisible();
 
         // the focus moved into the dialog, so 'space' doesn't activate the button that opened it (regression: it opened another dialog)
