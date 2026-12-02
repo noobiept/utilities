@@ -47,9 +47,13 @@ export function weightedPick<T>(
  * Uses mulberry32 internally — fast, small, and good enough for games, tests, and
  * procedural generation. Not suitable for cryptography.
  * The seed is used as a 32-bit unsigned integer (a fraction is dropped).
+ *
+ * Its state is a number (`getState()`), which can be saved (in a save game, or to replay something) and restored later with `setState()`, then it continues with the same numbers.
+ * It can also be the seed of another generator, which continues with the same numbers as well (`seededRandom(random.getState())`).
  */
 export function seededRandom(seed: number) {
-    const next = mulberry32(seed);
+    const generator = mulberry32(seed);
+    const next = generator.next;
 
     return {
         next,
@@ -60,19 +64,31 @@ export function seededRandom(seed: number) {
         weightedPick: <T>(items: readonly T[], weights: readonly number[]) =>
             weightedPickWith(next, items, weights),
         shuffle: <T>(array: T[]) => shuffleWith(next, array),
+        /** The current state (a 32-bit unsigned integer). */
+        getState: generator.getState,
+        /** Continue from a state that `getState()` returned (used as a 32-bit unsigned integer, like the seed). */
+        setState: generator.setState,
     };
 }
 
 export type SeededRandom = ReturnType<typeof seededRandom>;
 
 // mulberry32 — public-domain seeded PRNG, ~10 lines, returns floats in [0, 1).
+// Its whole state is the number 'a', which is also the seed.
 function mulberry32(seed: number) {
     let a = seed >>> 0;
-    return function () {
-        a |= 0;
-        a = (a + 0x6d2b79f5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+
+    return {
+        next() {
+            a |= 0;
+            a = (a + 0x6d2b79f5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        },
+        getState: () => a >>> 0,
+        setState: (state: number) => {
+            a = state >>> 0;
+        },
     };
 }

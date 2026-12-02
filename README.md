@@ -97,6 +97,10 @@ const rng = seededRandom(42);
 rng.int(1, 6); // dice roll
 rng.shuffle(["a", "b", "c", "d"]);
 
+// save the state (a number) with the game, to continue the same sequence once it's loaded
+const state = rng.getState();
+rng.setState(state);
+
 // pick by weight — "common" wins ~99% of the time
 weightedPick(["rare", "common"], [1, 99]);
 ```

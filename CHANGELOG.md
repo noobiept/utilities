@@ -16,6 +16,7 @@
 - `Easing`, the usual easing functions (like `quadOut`, `backIn`, `elasticOut`, or `bounceInOut`), to change the speed of an animation along the way (`lerp(start, end, Easing.quadOut(progress))`).
 - `clamp`, `lerp`, `inverseLerp`, and `mapRange`.
 - `circleBoxCollision`.
+- `seededRandom` has `getState()` and `setState()`, to save where its sequence is (with a saved game, for example) and continue it later.
 - The documentation is a website now (on GitHub Pages), with a playground where the components can be tried out.
 - `sleep`, `retry`, and `pollUntil` can be canceled with an `AbortSignal` (the `signal` option): they reject with its reason right away (an `AbortError` by default), without waiting for a delay or an attempt/check that is still running.
 - `withTimeout` also takes a function, which gets an `AbortSignal` that aborts when the time runs out (with the `TimeoutError` as the reason), so the work can be canceled as well (`withTimeout((signal) => fetch(url, { signal }), 5000)`). Its third argument can now be options (`{ message, signal }`), a string is still the message.

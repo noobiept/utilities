@@ -147,6 +147,43 @@ describe("weightedPick", () => {
 });
 
 describe("seededRandom", () => {
+    test("Its state can be saved and restored, then it continues with the same numbers.", () => {
+        const rng = seededRandom(2026);
+        rng.next();
+        rng.int(1, 6);
+
+        const state = rng.getState();
+        const expected = [rng.next(), rng.int(1, 100), rng.float(0, 1)];
+
+        rng.setState(state);
+        expect([rng.next(), rng.int(1, 100), rng.float(0, 1)]).toEqual(
+            expected
+        );
+
+        // as the seed of another generator
+        const copy = seededRandom(state);
+        expect([copy.next(), copy.int(1, 100), copy.float(0, 1)]).toEqual(
+            expected
+        );
+
+        // it's a 32-bit unsigned integer (that can be saved as json)
+        expect(Number.isInteger(state)).toBe(true);
+        expect(state).toBeGreaterThanOrEqual(0);
+        expect(state).toBeLessThan(2 ** 32);
+        expect(JSON.parse(JSON.stringify(state))).toBe(state);
+    });
+
+    test("The state starts as the seed (as a 32-bit unsigned integer), and 'setState' takes the same values as the seed.", () => {
+        expect(seededRandom(42).getState()).toBe(42);
+        expect(seededRandom(-1).getState()).toBe(2 ** 32 - 1);
+        expect(seededRandom(1.9).getState()).toBe(1);
+
+        const rng = seededRandom(1);
+        rng.setState(-1);
+        expect(rng.getState()).toBe(2 ** 32 - 1);
+        expect(rng.next()).toBe(seededRandom(-1).next());
+    });
+
     test("produces the same sequence for the same seed.", () => {
         const a = seededRandom(42);
         const b = seededRandom(42);
