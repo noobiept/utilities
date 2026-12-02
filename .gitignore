@@ -11,3 +11,6 @@ temp/
 /playwright/.cache/
 .idea/
 .claude/
+
+# generated documentation website (published to GitHub Pages by the docs workflow)
+docs/

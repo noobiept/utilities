@@ -1,0 +1,13 @@
+{
+    "$schema": "https://typedoc.org/schema.json",
+    "entryPoints": ["source/index.ts"],
+    "out": "docs",
+    "name": "Utilities",
+    "readme": "README.md",
+    "intentionallyNotExported": ["FileInfo", "EventsOf", "DispatchArgs"],
+    "navigationLinks": {
+        "Playground": "https://noobiept.github.io/utilities/playground/",
+        "GitHub": "https://github.com/noobiept/utilities"
+    },
+    "treatWarningsAsErrors": true
+}

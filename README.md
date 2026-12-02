@@ -30,7 +30,7 @@ It's compiled to ES2022, and works in the browsers from 2022 on (Chrome/Edge 98,
 | **Storage**             | `saveObject` · `getObject`                                                                          |
 | **Events**              | `EventDispatcher`                                                                                   |
 
-See the [full documentation](docs/README.md) for every function and its signature.
+See the [full documentation](https://noobiept.github.io/utilities/) for every function and its signature, and try out the components in the [playground](https://noobiept.github.io/utilities/playground/).
 
 # Examples
 
@@ -210,7 +210,8 @@ Or load it directly with a `script` tag — everything is exposed under the glob
 - `pnpm run dev` (run a dev build and a local server where you can try out some test pages that are used while developing the library components)
 - `pnpm run test` (run the tests)
 - `pnpm run build` (builds into the `/build` directory)
-- `pnpm run documentation` (build the documentation into the `/docs` directory)
+- `pnpm run documentation` (build the documentation website into the `/docs` directory)
+- `pnpm run site` (the documentation website, plus the dev pages as a playground in `/docs/playground`, like it's published to GitHub Pages)
 
 Check `package.json` scripts section for more information.
 
@@ -220,3 +221,4 @@ Check `package.json` scripts section for more information.
 2. Update the version in `package.json` and the `CHANGELOG.md`, and commit.
 3. Tag the commit and push it (`git tag vX.Y.Z` and `git push origin master vX.Y.Z`).
 4. The `release` workflow stages the package on npm (with provenance), then approve it on [npmjs.com](https://www.npmjs.com/package/@drk4/utilities) to publish it.
+5. The `docs` workflow publishes the documentation and the playground of that version to [GitHub Pages](https://noobiept.github.io/utilities/).
