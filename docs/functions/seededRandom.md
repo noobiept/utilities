@@ -8,7 +8,7 @@
 
 > **seededRandom**(`seed`): `object`
 
-Defined in: [source/random/random.ts:51](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/random/random.ts#L51)
+Defined in: [source/random/random.ts:51](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/random/random.ts#L51)
 
 Seeded random number generator, returns an object with the same shape as the
 stand-alone helpers but with reproducible output for a given `seed`.

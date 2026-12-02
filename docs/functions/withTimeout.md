@@ -6,12 +6,20 @@
 
 # Function: withTimeout()
 
-> **withTimeout**\<`T`\>(`promise`, `ms`, `message?`): `Promise`\<`T`\>
+> **withTimeout**\<`T`\>(`task`, `ms`, `options?`): `Promise`\<`T`\>
 
-Defined in: [source/async/async.ts:26](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L26)
+Defined in: [source/async/async.ts:86](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/async/async.ts#L86)
 
-Resolves with the value of `promise` if it settles before `ms` elapses,
+Resolves with the value of `task` if it settles before `ms` elapses,
 otherwise rejects with a `TimeoutError`. An `Infinity` timeout never rejects.
+
+`task` is either a promise, or a function that returns one (or a value). The function gets an `AbortSignal`
+that aborts when the time runs out (with the `TimeoutError` as the reason) or `options.signal` aborts,
+so what it does can be canceled as well (a `fetch()` request, for example):
+
+    const response = await withTimeout((signal) => fetch(url, { signal }), 5000);
+
+The third argument can also be just the `TimeoutError` message.
 
 ## Type Parameters
 
@@ -21,17 +29,17 @@ otherwise rejects with a `TimeoutError`. An `Infinity` timeout never rejects.
 
 ## Parameters
 
-### promise
+### task
 
-`PromiseLike`\<`T`\>
+`PromiseLike`\<`T`\> \| ((`signal`) => `T` \| `PromiseLike`\<`T`\>)
 
 ### ms
 
 `number`
 
-### message?
+### options?
 
-`string`
+`string` \| [`WithTimeoutOptions`](../interfaces/WithTimeoutOptions.md) = `{}`
 
 ## Returns
 

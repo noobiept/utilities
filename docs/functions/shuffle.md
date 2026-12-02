@@ -8,7 +8,7 @@
 
 > **shuffle**(`array`): `any`[]
 
-Defined in: [source/array/array.ts:6](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/array/array.ts#L6)
+Defined in: [source/array/array.ts:6](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/array/array.ts#L6)
 
 Shuffle an array (in place), and return it.
 

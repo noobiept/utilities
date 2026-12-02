@@ -8,7 +8,7 @@
 
 > **throttle**\<`Args`\>(`fn`, `ms`): [`Throttled`](../interfaces/Throttled.md)\<`Args`\>
 
-Defined in: [source/async/async.ts:223](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L223)
+Defined in: [source/async/async.ts:329](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/async/async.ts#L329)
 
 Returns a wrapper that calls `fn` at most once per `ms` milliseconds.
 The first call within an idle window runs immediately (leading edge);

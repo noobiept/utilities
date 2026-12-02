@@ -8,7 +8,7 @@
 
 > **truncate**(`str`, `length`, `ellipsis?`): `string`
 
-Defined in: [source/string/string.ts:45](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/string/string.ts#L45)
+Defined in: [source/string/string.ts:45](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/string/string.ts#L45)
 
 Truncates `str` so the result is at most `length` characters long.
 The ellipsis (default `"..."`) is included in the length budget. If the input

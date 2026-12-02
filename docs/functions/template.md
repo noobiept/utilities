@@ -8,7 +8,7 @@
 
 > **template**(`str`, `vars`): `string`
 
-Defined in: [source/string/string.ts:137](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/string/string.ts#L137)
+Defined in: [source/string/string.ts:137](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/string/string.ts#L137)
 
 Interpolates `{{name}}` placeholders in `str` using values from `vars`.
 Whitespace inside the braces is tolerated (`{{ name }}` works too).

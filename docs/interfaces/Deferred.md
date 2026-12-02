@@ -6,7 +6,7 @@
 
 # Interface: Deferred\<T\>
 
-Defined in: [source/async/async.ts:49](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L49)
+Defined in: [source/async/async.ts:135](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/async/async.ts#L135)
 
 ## Type Parameters
 
@@ -20,7 +20,7 @@ Defined in: [source/async/async.ts:49](https://github.com/noobiept/utilities/blo
 
 > **promise**: `Promise`\<`T`\>
 
-Defined in: [source/async/async.ts:50](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L50)
+Defined in: [source/async/async.ts:136](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/async/async.ts#L136)
 
 ***
 
@@ -28,7 +28,7 @@ Defined in: [source/async/async.ts:50](https://github.com/noobiept/utilities/blo
 
 > **reject**: (`reason?`) => `void`
 
-Defined in: [source/async/async.ts:52](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L52)
+Defined in: [source/async/async.ts:138](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/async/async.ts#L138)
 
 #### Parameters
 
@@ -46,7 +46,7 @@ Defined in: [source/async/async.ts:52](https://github.com/noobiept/utilities/blo
 
 > **resolve**: (`value`) => `void`
 
-Defined in: [source/async/async.ts:51](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L51)
+Defined in: [source/async/async.ts:137](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/async/async.ts#L137)
 
 #### Parameters
 

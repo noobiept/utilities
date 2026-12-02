@@ -6,7 +6,7 @@
 
 # Enumeration: MouseButton
 
-Defined in: [source/types.ts:4](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/types.ts#L4)
+Defined in: [source/types.ts:4](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/types.ts#L4)
 
 Numeric code of each mouse button.
 
@@ -16,7 +16,7 @@ Numeric code of each mouse button.
 
 > **back**: `3`
 
-Defined in: [source/types.ts:8](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/types.ts#L8)
+Defined in: [source/types.ts:8](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/types.ts#L8)
 
 ***
 
@@ -24,7 +24,7 @@ Defined in: [source/types.ts:8](https://github.com/noobiept/utilities/blob/a798f
 
 > **forward**: `4`
 
-Defined in: [source/types.ts:9](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/types.ts#L9)
+Defined in: [source/types.ts:9](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/types.ts#L9)
 
 ***
 
@@ -32,7 +32,7 @@ Defined in: [source/types.ts:9](https://github.com/noobiept/utilities/blob/a798f
 
 > **left**: `0`
 
-Defined in: [source/types.ts:5](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/types.ts#L5)
+Defined in: [source/types.ts:5](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/types.ts#L5)
 
 ***
 
@@ -40,7 +40,7 @@ Defined in: [source/types.ts:5](https://github.com/noobiept/utilities/blob/a798f
 
 > **middle**: `1`
 
-Defined in: [source/types.ts:6](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/types.ts#L6)
+Defined in: [source/types.ts:6](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/types.ts#L6)
 
 ***
 
@@ -48,4 +48,4 @@ Defined in: [source/types.ts:6](https://github.com/noobiept/utilities/blob/a798f
 
 > **right**: `2`
 
-Defined in: [source/types.ts:7](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/types.ts#L7)
+Defined in: [source/types.ts:7](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/types.ts#L7)

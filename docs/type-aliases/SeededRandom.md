@@ -8,4 +8,4 @@
 
 > **SeededRandom** = `ReturnType`\<*typeof* [`seededRandom`](../functions/seededRandom.md)\>
 
-Defined in: [source/random/random.ts:66](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/random/random.ts#L66)
+Defined in: [source/random/random.ts:66](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/random/random.ts#L66)

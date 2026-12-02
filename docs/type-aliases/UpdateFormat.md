@@ -8,4 +8,4 @@
 
 > **UpdateFormat** = `Omit`\<[`TimeToStringArgs`](../interfaces/TimeToStringArgs.md), `"time"`\> \| ((`timer`) => `string`)
 
-Defined in: [source/timer/timer.ts:7](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L7)
+Defined in: [source/timer/timer.ts:7](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L7)

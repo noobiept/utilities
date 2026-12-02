@@ -8,7 +8,7 @@
 
 > **SeparatedTime** = `object`
 
-Defined in: [source/time\_to\_string/time\_to\_string.ts:4](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/time_to_string/time_to_string.ts#L4)
+Defined in: [source/time\_to\_string/time\_to\_string.ts:4](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/time_to_string/time_to_string.ts#L4)
 
 ## Properties
 
@@ -16,7 +16,7 @@ Defined in: [source/time\_to\_string/time\_to\_string.ts:4](https://github.com/n
 
 > **days**: `number`
 
-Defined in: [source/time\_to\_string/time\_to\_string.ts:5](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/time_to_string/time_to_string.ts#L5)
+Defined in: [source/time\_to\_string/time\_to\_string.ts:5](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/time_to_string/time_to_string.ts#L5)
 
 ***
 
@@ -24,7 +24,7 @@ Defined in: [source/time\_to\_string/time\_to\_string.ts:5](https://github.com/n
 
 > **hours**: `number`
 
-Defined in: [source/time\_to\_string/time\_to\_string.ts:6](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/time_to_string/time_to_string.ts#L6)
+Defined in: [source/time\_to\_string/time\_to\_string.ts:6](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/time_to_string/time_to_string.ts#L6)
 
 ***
 
@@ -32,7 +32,7 @@ Defined in: [source/time\_to\_string/time\_to\_string.ts:6](https://github.com/n
 
 > **minutes**: `number`
 
-Defined in: [source/time\_to\_string/time\_to\_string.ts:7](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/time_to_string/time_to_string.ts#L7)
+Defined in: [source/time\_to\_string/time\_to\_string.ts:7](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/time_to_string/time_to_string.ts#L7)
 
 ***
 
@@ -40,4 +40,4 @@ Defined in: [source/time\_to\_string/time\_to\_string.ts:7](https://github.com/n
 
 > **seconds**: `number`
 
-Defined in: [source/time\_to\_string/time\_to\_string.ts:8](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/time_to_string/time_to_string.ts#L8)
+Defined in: [source/time\_to\_string/time\_to\_string.ts:8](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/time_to_string/time_to_string.ts#L8)

@@ -8,7 +8,7 @@
 
 > **debounce**\<`Args`\>(`fn`, `ms`): [`Debounced`](../interfaces/Debounced.md)\<`Args`\>
 
-Defined in: [source/async/async.ts:174](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/async/async.ts#L174)
+Defined in: [source/async/async.ts:280](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/async/async.ts#L280)
 
 Returns a wrapper that delays calling `fn` until `ms` milliseconds have passed
 since the last invocation. Subsequent calls within that window reset the timer.

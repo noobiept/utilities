@@ -6,7 +6,7 @@
 
 # Class: Timeout
 
-Defined in: [source/timeout/timeout.ts:6](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timeout/timeout.ts#L6)
+Defined in: [source/timeout/timeout.ts:6](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timeout/timeout.ts#L6)
 
 Call a function after a certain time has passed, like `setTimeout()` (but a delay longer than about 24.8 days works too, and an `Infinity` one never calls it).
 
@@ -26,7 +26,7 @@ Call a function after a certain time has passed, like `setTimeout()` (but a dela
 
 > **clear**(): `void`
 
-Defined in: [source/timeout/timeout.ts:28](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timeout/timeout.ts#L28)
+Defined in: [source/timeout/timeout.ts:28](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timeout/timeout.ts#L28)
 
 Cancels the timeout.
 
@@ -40,7 +40,7 @@ Cancels the timeout.
 
 > **isActive**(): `boolean`
 
-Defined in: [source/timeout/timeout.ts:37](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timeout/timeout.ts#L37)
+Defined in: [source/timeout/timeout.ts:37](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timeout/timeout.ts#L37)
 
 Returns whether the timeout is active or not.
 
@@ -54,7 +54,7 @@ Returns whether the timeout is active or not.
 
 > **start**(`functionToCall`, `interval`): `void`
 
-Defined in: [source/timeout/timeout.ts:13](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timeout/timeout.ts#L13)
+Defined in: [source/timeout/timeout.ts:13](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timeout/timeout.ts#L13)
 
 Starts the timeout. If there was an active timeout already, that one is canceled.
 

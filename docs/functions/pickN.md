@@ -8,7 +8,7 @@
 
 > **pickN**\<`T`\>(`array`, `n`): `T`[]
 
-Defined in: [source/random/random.ts:24](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/random/random.ts#L24)
+Defined in: [source/random/random.ts:24](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/random/random.ts#L24)
 
 Returns `n` random elements from the array, without replacement.
 If `n` is greater than the array length, all elements are returned in random order.

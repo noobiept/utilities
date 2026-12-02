@@ -8,7 +8,7 @@
 
 > **pickOne**\<`T`\>(`array`): `T` \| `undefined`
 
-Defined in: [source/random/random.ts:15](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/random/random.ts#L15)
+Defined in: [source/random/random.ts:15](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/random/random.ts#L15)
 
 Returns a random element from the given array, or `undefined` if the array is empty.
 

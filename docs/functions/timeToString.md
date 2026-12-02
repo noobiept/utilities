@@ -8,7 +8,7 @@
 
 > **timeToString**(`args`): `string`
 
-Defined in: [source/time\_to\_string/time\_to\_string.ts:79](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/time_to_string/time_to_string.ts#L79)
+Defined in: [source/time\_to\_string/time\_to\_string.ts:79](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/time_to_string/time_to_string.ts#L79)
 
 Converts a time (in milliseconds) to a string (with the number of days/hours...).
 The units available are: day/hour/minute/second.

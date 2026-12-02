@@ -27,10 +27,12 @@
 - [PollOptions](interfaces/PollOptions.md)
 - [PreloadArgs](interfaces/PreloadArgs.md)
 - [RetryOptions](interfaces/RetryOptions.md)
+- [SleepOptions](interfaces/SleepOptions.md)
 - [Throttled](interfaces/Throttled.md)
 - [TimerArgs](interfaces/TimerArgs.md)
 - [TimerStartArgs](interfaces/TimerStartArgs.md)
 - [TimeToStringArgs](interfaces/TimeToStringArgs.md)
+- [WithTimeoutOptions](interfaces/WithTimeoutOptions.md)
 
 ## Type Aliases
 

@@ -6,7 +6,7 @@
 
 # Class: Timer
 
-Defined in: [source/timer/timer.ts:31](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L31)
+Defined in: [source/timer/timer.ts:31](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L31)
 
 Count-up or count-down timer. Can optionally update an html element.
 
@@ -16,7 +16,7 @@ Count-up or count-down timer. Can optionally update an html element.
 
 > **new Timer**(`args?`): `Timer`
 
-Defined in: [source/timer/timer.ts:47](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L47)
+Defined in: [source/timer/timer.ts:47](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L47)
 
 #### Parameters
 
@@ -34,7 +34,7 @@ Defined in: [source/timer/timer.ts:47](https://github.com/noobiept/utilities/blo
 
 > **add**(`time`): `void`
 
-Defined in: [source/timer/timer.ts:217](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L217)
+Defined in: [source/timer/timer.ts:217](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L217)
 
 Adds time to the current value in the timer. So for example, if the timer is right now at 4 seconds, and we add 1000 (1 second), it jumps to 5 seconds.
 
@@ -56,7 +56,7 @@ In milliseconds.
 
 > **getTimeMilliseconds**(): `number`
 
-Defined in: [source/timer/timer.ts:242](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L242)
+Defined in: [source/timer/timer.ts:242](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L242)
 
 Returns the time it has passed so far, in milliseconds.
 
@@ -70,7 +70,7 @@ Returns the time it has passed so far, in milliseconds.
 
 > **getTimeSeconds**(): `number`
 
-Defined in: [source/timer/timer.ts:235](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L235)
+Defined in: [source/timer/timer.ts:235](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L235)
 
 Returns the time it has passed so far, in seconds.
 
@@ -84,7 +84,7 @@ Returns the time it has passed so far, in seconds.
 
 > **getTimeString**(): `string`
 
-Defined in: [source/timer/timer.ts:228](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L228)
+Defined in: [source/timer/timer.ts:228](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L228)
 
 Returns a string with the time passed so far.
 
@@ -98,7 +98,7 @@ Returns a string with the time passed so far.
 
 > **isActive**(): `boolean`
 
-Defined in: [source/timer/timer.ts:249](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L249)
+Defined in: [source/timer/timer.ts:249](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L249)
 
 Returns whether the timer is currently active or not.
 
@@ -112,7 +112,7 @@ Returns whether the timer is currently active or not.
 
 > **reset**(): `void`
 
-Defined in: [source/timer/timer.ts:163](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L163)
+Defined in: [source/timer/timer.ts:163](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L163)
 
 Stops and resets the count.
 
@@ -126,7 +126,7 @@ Stops and resets the count.
 
 > **restart**(): `void`
 
-Defined in: [source/timer/timer.ts:173](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L173)
+Defined in: [source/timer/timer.ts:173](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L173)
 
 Restart the timer.
 
@@ -140,7 +140,7 @@ Restart the timer.
 
 > **resume**(): `void`
 
-Defined in: [source/timer/timer.ts:97](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L97)
+Defined in: [source/timer/timer.ts:97](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L97)
 
 Resumes the timer with the same settings/values that were set before it was stopped.
 
@@ -154,7 +154,7 @@ Resumes the timer with the same settings/values that were set before it was stop
 
 > **setUpdateFormat**(`format?`): `void`
 
-Defined in: [source/timer/timer.ts:188](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L188)
+Defined in: [source/timer/timer.ts:188](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L188)
 
 Change how the time is shown in the html element (the `timeToString` arguments, or a function that returns the text), and update it.
 
@@ -174,7 +174,7 @@ Change how the time is shown in the html element (the `timeToString` arguments, 
 
 > **start**(`args?`): `void`
 
-Defined in: [source/timer/timer.ts:67](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L67)
+Defined in: [source/timer/timer.ts:67](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L67)
 
 Start counting.
 If no endValue is given, it never stops counting.
@@ -202,7 +202,7 @@ If no endValue is given, it never stops counting.
 
 > **stop**(): `void`
 
-Defined in: [source/timer/timer.ts:151](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L151)
+Defined in: [source/timer/timer.ts:151](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L151)
 
 Stop counting.
 
@@ -216,7 +216,7 @@ Stop counting.
 
 > **updateHtmlElement**(): `void`
 
-Defined in: [source/timer/timer.ts:206](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/timer/timer.ts#L206)
+Defined in: [source/timer/timer.ts:206](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/timer/timer.ts#L206)
 
 Updates the associated html element (if was given) with the current time value.
 

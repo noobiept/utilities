@@ -6,7 +6,7 @@
 
 # Enumeration: DialogButtons
 
-Defined in: [source/dialog/dialog.ts:8](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L8)
+Defined in: [source/dialog/dialog.ts:8](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/dialog/dialog.ts#L8)
 
 ## Enumeration Members
 
@@ -14,7 +14,7 @@ Defined in: [source/dialog/dialog.ts:8](https://github.com/noobiept/utilities/bl
 
 > **none**: `0`
 
-Defined in: [source/dialog/dialog.ts:9](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L9)
+Defined in: [source/dialog/dialog.ts:9](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/dialog/dialog.ts#L9)
 
 ***
 
@@ -22,4 +22,4 @@ Defined in: [source/dialog/dialog.ts:9](https://github.com/noobiept/utilities/bl
 
 > **ok**: `1`
 
-Defined in: [source/dialog/dialog.ts:10](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L10)
+Defined in: [source/dialog/dialog.ts:10](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/dialog/dialog.ts#L10)

@@ -8,7 +8,7 @@
 
 > **deepClone**(`obj`): `any`
 
-Defined in: [source/object/object.ts:6](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/object/object.ts#L6)
+Defined in: [source/object/object.ts:6](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/object/object.ts#L6)
 
 Returns a deep clone/copy of the object.
 

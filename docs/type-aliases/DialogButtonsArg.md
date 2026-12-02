@@ -8,4 +8,4 @@
 
 > **DialogButtonsArg** = [`DialogButtons`](../enumerations/DialogButtons.md) \| `HTMLElement`[]
 
-Defined in: [source/dialog/dialog.ts:13](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/dialog/dialog.ts#L13)
+Defined in: [source/dialog/dialog.ts:13](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/dialog/dialog.ts#L13)

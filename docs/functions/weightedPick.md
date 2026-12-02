@@ -8,7 +8,7 @@
 
 > **weightedPick**\<`T`\>(`items`, `weights`): `T` \| `undefined`
 
-Defined in: [source/random/random.ts:36](https://github.com/noobiept/utilities/blob/a798fc194dcf4f50425942ebd8add28fcad11d1e/source/random/random.ts#L36)
+Defined in: [source/random/random.ts:36](https://github.com/noobiept/utilities/blob/9f2937e26f95900a0bf7ab0c9e68cbe9941afa62/source/random/random.ts#L36)
 
 Returns a random item picked according to the given weights.
 `items` and `weights` are matched by index — higher weight means more likely.
