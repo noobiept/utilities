@@ -12,6 +12,8 @@
 ## Changed
 
 - ❗ It's compiled to ES2022 (it was ES2018), for the browsers from 2022 on (Chrome/Edge 98, Firefox 98, Safari 15.4), and Node.js 18 or newer.
+- ❗ `MouseButton`, `DialogPosition`, and `DialogButtons` are objects (`as const`) instead of TypeScript enums, with the same values, so a bundler can leave them out when they're not used. They don't map the values back to the names anymore (`DialogPosition[0]`).
+- The package has the `sideEffects` field (only the stylesheets have side effects), so a bundler can leave out what isn't used.
 - ❗ `pollUntil` gives the `check` an `AbortSignal` that aborts when it gives up on it (when the time runs out, or the `signal` option aborts), so a request that hangs can be canceled. A `check` function with parameters of its own now gets the signal as its first one, wrap it in an arrow function to keep it as it was (`() => isReady()`).
 - ❗ `Preload` now recognizes more image (`gif`, `webp`, `avif`, `svg`, `bmp`, `ico`) and audio (`oga`, `opus` as `audio_ogg`, and a new `audio` type for `wav`, `m4a`, `aac`, `flac`, `weba`) extensions, which were loaded as text. To keep loading one of them as text (the markup of an `svg` file, for example), give it the `text` type.
 - ❗ `slugify` now writes out the latin letters that don't have a diacritic to strip (`ß`, `æ`, `œ`, `ø`, `ł`, `đ`, `ð`, `þ`, `ħ`, `ŧ`, `ı`), instead of dropping them (`Straße` is `strasse` instead of `stra-e`), so some slugs change.
@@ -42,6 +44,7 @@
 - The e2e tests run in Chromium, Firefox, and WebKit (they ran only in Chromium).
 - The `Timer` and `Timeout` unit tests use fake timers (about 5 seconds faster), and the coverage thresholds were raised.
 - The CI workflow only gets read access to the repository contents.
+- The package check also checks that a bundler leaves out what isn't used (importing just `sleep` bundles less than a tenth of the library).
 
 # v8.0.0 - 14/11/2026
 

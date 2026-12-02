@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import vm from "node:vm";
+import { rollup } from "rollup";
 
 const root = resolve(import.meta.dirname, "..");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -135,6 +136,56 @@ try {
         "The 'Utilities' global of the script tag build differs."
     );
     console.log("✓ the script tag build sets the 'Utilities' global");
+
+    // a bundler leaves out what isn't used (nothing in the package runs on import, and the 'sideEffects' field says so)
+    assert.deepEqual(
+        pkg.sideEffects,
+        ["*.css"],
+        "Only the stylesheets should have side effects."
+    );
+    const full = readFileSync(
+        join(installed, "build", "utilities.mjs"),
+        "utf8"
+    );
+    const bundle = await rollup({
+        input: "entry",
+        plugins: [
+            {
+                name: "consumer",
+                resolveId: (source) =>
+                    source === pkg.name
+                        ? join(installed, "build", "utilities.mjs")
+                        : source,
+                load: (id) =>
+                    id === "entry"
+                        ? `import { sleep } from "${pkg.name}";\nsleep(1);`
+                        : null,
+            },
+        ],
+    });
+    const { output } = await bundle.generate({ format: "esm" });
+    const code = output[0].code;
+
+    // strings that the minified code of the other modules keeps (the dialog, the preload, the enum like objects, and 'timeToString')
+    for (const marker of [
+        "aria-labelledby",
+        "XMLHttpRequest",
+        "bottomLeft",
+        "forward",
+        "unknown format",
+    ]) {
+        assert.ok(
+            !code.includes(marker),
+            `Importing just 'sleep' also bundles other code ('${marker}'):\n${code}`
+        );
+    }
+    assert.ok(
+        code.length < full.length / 10,
+        `Importing just 'sleep' bundles ${code.length} of the ${full.length} bytes.`
+    );
+    console.log(
+        `✓ a bundler leaves out what isn't used ('sleep' alone is ${code.length} of the ${full.length} bytes)`
+    );
 
     // every export has its type declaration (and they're not 'any', or the expected error wouldn't happen)
     writeFileSync(

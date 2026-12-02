@@ -12,6 +12,9 @@
         "build"
     ],
     "type": "module",
+    "sideEffects": [
+        "*.css"
+    ],
     "packageManager": "pnpm@12.18.0",
     "main": "build/utilities.cjs",
     "module": "build/utilities.mjs",

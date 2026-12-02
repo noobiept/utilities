@@ -1,14 +1,27 @@
-export enum DialogPosition {
-    center,
-    bottomLeft,
-    bottom,
-    bottomRight,
-}
+// objects instead of an 'enum', which compiles to code that a bundler can't leave out when it's not used
 
-export enum DialogButtons {
-    none,
-    ok,
-}
+/**
+ * Where the dialog is placed in the window.
+ */
+export const DialogPosition = {
+    center: 0,
+    bottomLeft: 1,
+    bottom: 2,
+    bottomRight: 3,
+} as const;
+
+export type DialogPosition =
+    (typeof DialogPosition)[keyof typeof DialogPosition];
+
+/**
+ * The buttons that are included in the dialog.
+ */
+export const DialogButtons = {
+    none: 0,
+    ok: 1,
+} as const;
+
+export type DialogButtons = (typeof DialogButtons)[keyof typeof DialogButtons];
 
 export type DialogButtonsArg = DialogButtons | HTMLElement[];
 
