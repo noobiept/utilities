@@ -1,20 +1,20 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, expectTypeOf } from "vitest";
 import { shuffle } from "./array.js";
 
 describe("shuffle", () => {
     test("with valid arguments.", () => {
         const test = [1, 2, 3, 4];
-        const length = test.length;
+        const shuffled = shuffle(test);
 
-        shuffle(test);
+        // in place
+        expect(shuffled).toBe(test);
 
-        // should still have the same length
-        expect(test.length).toBe(length);
+        // the same values (just on different order)
+        expect([...test].sort()).toEqual([1, 2, 3, 4]);
+    });
 
-        // see if the same values are still there (just on different order)
-        expect(test.indexOf(1) >= 0).toBe(true);
-        expect(test.indexOf(2) >= 0).toBe(true);
-        expect(test.indexOf(3) >= 0).toBe(true);
-        expect(test.indexOf(4) >= 0).toBe(true);
+    test("Keeps the type of the elements (regression: it returned 'any[]').", () => {
+        expectTypeOf(shuffle(["a", "b"])).toEqualTypeOf<string[]>();
+        expectTypeOf(shuffle([{ id: 1 }])).toEqualTypeOf<{ id: number }[]>();
     });
 });

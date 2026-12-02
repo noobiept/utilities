@@ -12,6 +12,7 @@
 - `Dialog.alert()` and `Dialog.confirm()` open a dialog and resolve once it's closed (`confirm` with `true` for the 'ok' button, and `false` for the 'cancel' button or the 'escape' key).
 - `EventDispatcher` takes an event map, with the data that each event sends to its listeners (`EventDispatcher<{ hit: { damage: number }; destroyed: void }>`), so the listeners' data and `dispatchEvent()` are typed. A union of the event types still works, with data that isn't typed.
 - `EventDispatcher.addEventListener()` has the `once` and `signal` options.
+- `getObject` takes a `fallback`, returned (instead of `null`) when there's nothing saved, or it can't be read.
 - `sleep`, `retry`, and `pollUntil` can be canceled with an `AbortSignal` (the `signal` option): they reject with its reason right away (an `AbortError` by default), without waiting for a delay or an attempt/check that is still running.
 - `withTimeout` also takes a function, which gets an `AbortSignal` that aborts when the time runs out (with the `TimeoutError` as the reason), so the work can be canceled as well (`withTimeout((signal) => fetch(url, { signal }), 5000)`). Its third argument can now be options (`{ message, signal }`), a string is still the message.
 
@@ -25,6 +26,10 @@
 - ❗ The third argument of `Preload.load()` is now the options (`{ type, signal }`) instead of the type.
 - ❗ `Preload.load()`/`loadManifest()` reject for an invalid url or file type (instead of throwing).
 - ❗ `Preload.get()` gets the files that were loaded with the `saveGlobal` option as well (it returned `undefined` for them), and returns `undefined` for an id that wasn't loaded. The `PreloadData` type was removed, and `PreloadEvent` is the keys of `PreloadEvents`.
+- ❗ `deepClone` uses `structuredClone`, so a `Date`, `Map`, `Set`, `RegExp`, `undefined`, `Infinity`, and circular references are copied as they are (with json, a date became a string, a map/set an empty object, and the others were dropped or threw). It throws for what can't be cloned, like a function (json dropped it).
+- ❗ `createEnum` was removed, use an `as const` object instead (like `MouseButton`).
+- ❗ `saveObject` returns `false` when the storage is full or blocked by the browser (it threw), and `true` when it was saved. `getObject` returns the fallback when the storage is blocked (it threw).
+- `shuffle` returns the array with the type of its elements (it was `any[]`).
 - The package has the `sideEffects` field (only the stylesheets have side effects), so a bundler can leave out what isn't used.
 - ❗ `pollUntil` gives the `check` an `AbortSignal` that aborts when it gives up on it (when the time runs out, or the `signal` option aborts), so a request that hangs can be canceled. A `check` function with parameters of its own now gets the signal as its first one, wrap it in an arrow function to keep it as it was (`() => isReady()`).
 - ❗ `Preload` now recognizes more image (`gif`, `webp`, `avif`, `svg`, `bmp`, `ico`) and audio (`oga`, `opus` as `audio_ogg`, and a new `audio` type for `wav`, `m4a`, `aac`, `flac`, `weba`) extensions, which were loaded as text. To keep loading one of them as text (the markup of an `svg` file, for example), give it the `text` type.

@@ -23,7 +23,7 @@ It's compiled to ES2022, and works in the browsers from 2022 on (Chrome/Edge 98,
 | **Number**              | `getRandomInt` · `getRandomFloat` · `getSeveralRandomInts` · `range` · `round` · `numberOfDigits`   |
 | **Trigonometry**        | `calculateAngle` · `calculateDistance` · `toRadians` · `toDegrees`                                  |
 | **Collision detection** | `boxBoxCollision` · `circleCircleCollision` · `circlePointCollision` · `pointBoxCollision`          |
-| **Object**              | `deepClone` · `createEnum`                                                                          |
+| **Object**              | `deepClone`                                                                                         |
 | **Time**                | `timeToString` · `Timer` · `Timeout`                                                                |
 | **Dialog**              | `Dialog`                                                                                            |
 | **Preload**             | `Preload`                                                                                           |

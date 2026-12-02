@@ -1,5 +1,5 @@
-import { describe, test, expect } from "vitest";
-import { createEnum, deepClone } from "./object.js";
+import { describe, test, expect, expectTypeOf } from "vitest";
+import { deepClone } from "./object.js";
 
 describe("deepClone", () => {
     test("with valid arguments.", () => {
@@ -10,6 +10,7 @@ describe("deepClone", () => {
         test[0] = 4;
 
         expect(copy).not.toBe(test);
+        expect(copy).toEqual([1, 2, 3]);
 
         // clone of an object
         const test2 = { one: 1, two: ["three", "four"] };
@@ -17,24 +18,37 @@ describe("deepClone", () => {
 
         test2.two.push("five");
 
-        expect(test2.two.length !== copy2.two.length).toBe(true);
+        expect(copy2).toEqual({ one: 1, two: ["three", "four"] });
+        expectTypeOf(copy2).toEqualTypeOf<typeof test2>();
     });
-});
 
-describe("createEnum", () => {
-    test("with valid arguments.", () => {
-        const obj1 = createEnum(["one", "two"]);
+    test("Copies the values that json can't (regression: a date became a string, a map/set an empty object, and a circular reference threw).", () => {
+        const value: Record<string, any> = {
+            date: new Date(2026, 0, 1),
+            map: new Map([["a", 1]]),
+            set: new Set([1, 2]),
+            regexp: /a+/g,
+            missing: undefined,
+            infinity: Infinity,
+        };
+        value.self = value;
 
-        expect(obj1[0]).toBe("one");
-        expect(obj1["1"]).toBe("two");
-        expect(obj1["one"]).toBe(0);
-        expect(obj1.two).toBe(1);
+        const copy = deepClone(value);
 
-        const obj2 = createEnum(["hi", "there"], -4);
+        expect(copy.date).toBeInstanceOf(Date);
+        expect(copy.date).toEqual(value.date);
+        expect(copy.date).not.toBe(value.date);
+        expect(copy.map).toEqual(new Map([["a", 1]]));
+        expect(copy.set).toEqual(new Set([1, 2]));
+        expect(copy.regexp).toEqual(/a+/g);
+        expect("missing" in copy).toBe(true);
+        expect(copy.infinity).toBe(Infinity);
+        expect(copy.self).toBe(copy);
+    });
 
-        expect(obj2[-4]).toBe("hi");
-        expect(obj2["-3"]).toBe("there");
-        expect(obj2["hi"]).toBe(-4);
-        expect(obj2.there).toBe(-3);
+    test("Throws for what can't be cloned (instead of leaving it out).", () => {
+        expect(() => deepClone({ callback: () => {} })).toThrow(
+            expect.objectContaining({ name: "DataCloneError" })
+        );
     });
 });

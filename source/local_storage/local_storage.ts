@@ -1,24 +1,32 @@
 /**
- * Returns an object that was obtained by parsing (with json) some data that was saved on `localStorage`.
- * Returns `null` if the key doesn't exist, or if the saved data isn't valid json.
+ * Returns the value that was saved in the `localStorage` (with `saveObject`, as json).
+ * Returns the `fallback` (`null` by default) if the key doesn't exist, the saved data isn't valid json, or the storage can't be used (like when the browser blocks it).
  */
-export function getObject(key: string) {
-    const value = localStorage.getItem(key);
-
-    if (value === null) {
-        return null;
-    }
-
+export function getObject<T = any>(key: string): T | null;
+export function getObject<T>(key: string, fallback: T): T;
+export function getObject<T>(key: string, fallback: T | null = null) {
     try {
-        return JSON.parse(value);
+        const value = localStorage.getItem(key);
+
+        return value === null ? fallback : (JSON.parse(value) as T);
     } catch {
-        return null;
+        return fallback;
     }
 }
 
 /**
  * Saves in the `localStorage` a json string representation of the `value`.
+ *
+ * @return If it was saved (it isn't when the storage is full, or it can't be used, like when the browser blocks it).
+ * @throws If the value can't be converted to json (like with a circular reference, or a `BigInt`).
  */
 export function saveObject(key: string, value: any) {
-    localStorage.setItem(key, JSON.stringify(value));
+    const json = JSON.stringify(value);
+
+    try {
+        localStorage.setItem(key, json);
+        return true;
+    } catch {
+        return false;
+    }
 }

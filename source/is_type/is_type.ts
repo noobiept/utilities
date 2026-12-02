@@ -2,7 +2,7 @@
  * @return If it is an array or not.
  */
 export function isArray(element: any): element is any[] {
-    return Object.prototype.toString.call(element) === "[object Array]";
+    return Array.isArray(element);
 }
 
 /**

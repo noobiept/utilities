@@ -1,34 +1,8 @@
-import { isNumber } from "../is_type/is_type.js";
-
 /**
- * Returns a deep clone/copy of the object.
- */
-export function deepClone(obj: any) {
-    return JSON.parse(JSON.stringify(obj));
-}
-
-/**
- * Enum - A way to associate a string name to a number.
+ * Returns a deep clone/copy of the value, with `structuredClone` (so a `Date`, `Map`, `Set`, `RegExp`, typed array, and circular references are copied as well).
  *
- * @param values The `enum` names. Each name will have an associated number.
- * @param start Starting number for the first name. The number is incremented by one for the next name.
+ * @throws A `DataCloneError` `DOMException` if the value has something that can't be cloned (like a function, or a DOM element).
  */
-export function createEnum(values: string[], start?: number) {
-    if (!isNumber(start)) {
-        start = 0;
-    }
-
-    const obj: { [key: string]: string | number } = {};
-    const length = values.length;
-
-    for (let a = 0; a < length; a++) {
-        const name = values[a];
-
-        obj[start!] = name;
-        obj[name] = start!;
-
-        start = start! + 1;
-    }
-
-    return obj;
+export function deepClone<T>(value: T): T {
+    return structuredClone(value);
 }
