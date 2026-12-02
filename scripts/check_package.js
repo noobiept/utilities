@@ -166,13 +166,14 @@ try {
     const { output } = await bundle.generate({ format: "esm" });
     const code = output[0].code;
 
-    // strings that the minified code of the other modules keeps (the dialog, the preload, the enum like objects, and 'timeToString')
+    // strings that the minified code of the other modules keeps (the dialog, the preload, the enum like objects, 'timeToString', and the easing functions)
     for (const marker of [
         "aria-labelledby",
         "XMLHttpRequest",
         "bottomLeft",
         "forward",
         "unknown format",
+        "elasticInOut",
     ]) {
         assert.ok(
             !code.includes(marker),

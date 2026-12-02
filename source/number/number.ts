@@ -133,6 +133,8 @@ export function clamp(value: number, min: number, max: number) {
 /**
  * Linear interpolation: the value at `t` of the way from `start` to `end` (`0` is `start`, `1` is `end`, and `0.5` halfway between them).
  * A `t` outside of the 0 to 1 range goes past them, use `clamp` to keep it within.
+ *
+ * With an easing function, the value moves at a changing speed: `lerp(start, end, Easing.quadOut(t))`.
  */
 export function lerp(start: number, end: number, t: number) {
     // exactly 'start' and 'end' at 0 and 1 ('start + (end - start) * t' can miss the 'end', when the difference between them gets rounded)

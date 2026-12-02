@@ -29,6 +29,7 @@ It's compiled to ES2022, and works in the browsers from 2022 on (Chrome/Edge 98,
 | **Preload**             | `Preload`                                                                                                                                         |
 | **Storage**             | `saveObject` · `getObject`                                                                                                                        |
 | **Events**              | `EventDispatcher`                                                                                                                                 |
+| **Easing**              | `Easing`                                                                                                                                          |
 
 See the [full documentation](https://noobiept.github.io/utilities/) for every function and its signature, and try out the components in the [playground](https://noobiept.github.io/utilities/playground/).
 
@@ -183,6 +184,28 @@ ship.addEventListener("hit", (data) => console.log(data.damage), {
 });
 const stop = ship.addEventListener("destroyed", () => gameOver());
 stop(); // removes that listener
+```
+
+```ts
+import { Easing, lerp, clamp, inverseLerp } from "@drk4/utilities";
+
+// count up to the score in a second, slowing down at the end
+const start = performance.now();
+const tick = (now: number) => {
+    const progress = clamp((now - start) / 1000, 0, 1);
+    score.textContent = String(
+        Math.round(lerp(0, 1234, Easing.quartOut(progress)))
+    );
+
+    if (progress < 1) {
+        requestAnimationFrame(tick);
+    }
+};
+requestAnimationFrame(tick);
+
+// fade out the header over the first 300 pixels of scrolling
+const scrolled = clamp(inverseLerp(0, 300, window.scrollY), 0, 1);
+header.style.opacity = String(1 - Easing.quadIn(scrolled));
 ```
 
 In Node you can require it (some things only work in the browser though):

@@ -20,3 +20,4 @@ export * from "./dialog/dialog.js";
 export * from "./types.js";
 export * from "./preload/preload.js";
 export * from "./event_dispatcher/event_dispatcher.js";
+export * from "./easing/easing.js";

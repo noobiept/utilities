@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+    <head>
+        <script type="module" src="scripts/easing.js"></script>
+        <style type="text/css">
+            body {
+                font-family: sans-serif;
+            }
+
+            canvas {
+                display: block;
+                margin: 10px 0;
+                background-color: #f3f3f3;
+            }
+        </style>
+    </head>
+    <body>
+        <h2>Easing</h2>
+        <p>
+            The curve of the easing function (from the start value to the end
+            one, the gray lines), and a ball that moves with it.
+        </p>
+        <label>
+            easing:
+            <select id="EasingName"></select>
+        </label>
+        <canvas id="EasingCanvas" width="600" height="300"></canvas>
+    </body>
+</html>

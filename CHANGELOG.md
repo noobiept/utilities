@@ -13,6 +13,7 @@
 - `EventDispatcher` takes an event map, with the data that each event sends to its listeners (`EventDispatcher<{ hit: { damage: number }; destroyed: void }>`), so the listeners' data and `dispatchEvent()` are typed. A union of the event types still works, with data that isn't typed.
 - `EventDispatcher.addEventListener()` has the `once` and `signal` options.
 - `getObject` takes a `fallback`, returned (instead of `null`) when there's nothing saved, or it can't be read.
+- `Easing`, the usual easing functions (like `quadOut`, `backIn`, `elasticOut`, or `bounceInOut`), to change the speed of an animation along the way (`lerp(start, end, Easing.quadOut(progress))`).
 - `clamp`, `lerp`, `inverseLerp`, and `mapRange`.
 - `circleBoxCollision`.
 - The documentation is a website now (on GitHub Pages), with a playground where the components can be tried out.
