@@ -37,15 +37,25 @@ export interface DialogArgs {
     role?: "dialog" | "alertdialog";
 }
 
+/**
+ * The texts of the dialogs' buttons, when a dialog doesn't have its own.
+ */
+export interface DialogTexts {
+    /** `"Ok"` by default. */
+    ok: string;
+    /** `"Cancel"` by default. */
+    cancel: string;
+}
+
 export interface DialogAlertArgs {
     title: string | HTMLElement;
     body: string | HTMLElement;
-    okText?: string; // "Ok" by default
+    okText?: string; // 'Dialog.texts.ok' by default ("Ok")
     position?: DialogPosition;
 }
 
 export interface DialogConfirmArgs extends DialogAlertArgs {
-    cancelText?: string; // "Cancel" by default
+    cancelText?: string; // 'Dialog.texts.cancel' by default ("Cancel")
 }
 
 // the modal dialogs that are opened, the last one is on top
@@ -104,6 +114,10 @@ function isOutside(element: Element, event: MouseEvent) {
  * A non-modal dialog is shown without taking the focus.
  * For assistive technologies, it's named after its title (which is a heading, an `<h2>`) and described by its body.
  *
+ * The buttons' texts are in English by default, they can be set once in the language of the page with `Dialog.texts`:
+ *
+ *     Dialog.texts = { ok: "Aceitar", cancel: "Cancelar" };
+ *
  * There's some basic styling available, that you can import in case there's no need for custom styling (may require to setup a css/style loader on your build configuration).
  *
  *     import "@drk4/utilities/dialog.css";
@@ -119,6 +133,12 @@ export class Dialog {
     private opened = false;
 
     /**
+     * The texts of the buttons, when a dialog doesn't have its own (`okText`/`cancelText`): in English by default, set them once in the language of the page.
+     * They're used when a dialog is created.
+     */
+    static texts: DialogTexts = { ok: "Ok", cancel: "Cancel" };
+
+    /**
      * Open a dialog with an 'ok' button.
      *
      * @return Resolves once the dialog is closed.
@@ -131,7 +151,9 @@ export class Dialog {
                 position: args.position,
                 role: "alertdialog",
                 buttons: [
-                    createButton(args.okText ?? "Ok", () => dialog.close()),
+                    createButton(args.okText ?? Dialog.texts.ok, () =>
+                        dialog.close()
+                    ),
                 ],
                 onClose: resolve,
             });
@@ -147,12 +169,13 @@ export class Dialog {
     static confirm(args: DialogConfirmArgs) {
         return new Promise<boolean>((resolve) => {
             let confirmed = false;
-            const ok = createButton(args.okText ?? "Ok", () => {
+            const ok = createButton(args.okText ?? Dialog.texts.ok, () => {
                 confirmed = true;
                 dialog.close();
             });
-            const cancel = createButton(args.cancelText ?? "Cancel", () =>
-                dialog.close()
+            const cancel = createButton(
+                args.cancelText ?? Dialog.texts.cancel,
+                () => dialog.close()
             );
             const dialog: Dialog = new Dialog({
                 title: args.title,
@@ -256,7 +279,9 @@ export class Dialog {
         if (Array.isArray(buttonsArg)) {
             buttons.append(...buttonsArg);
         } else {
-            buttons.appendChild(createButton("Ok", () => this.close()));
+            buttons.appendChild(
+                createButton(Dialog.texts.ok, () => this.close())
+            );
         }
 
         container.appendChild(document.createElement("hr"));

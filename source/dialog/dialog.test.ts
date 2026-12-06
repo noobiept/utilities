@@ -572,7 +572,19 @@ describe("Dialog", () => {
     });
 });
 
-describe("Dialog's roles and heading", () => {
+describe("Dialog's roles and texts", () => {
+    const defaultTexts = { ...Dialog.texts };
+
+    afterEach(() => {
+        Dialog.texts = { ...defaultTexts };
+    });
+
+    function buttonTexts() {
+        return [...document.querySelectorAll(".dialogButton")].map(
+            (button) => button.textContent
+        );
+    }
+
     test("The title is a heading.", () => {
         const dialog = new Dialog({ title: "The title", body: "" });
 
@@ -598,5 +610,26 @@ describe("Dialog's roles and heading", () => {
             dialog.getAttribute("role")
         );
         expect(roles).toEqual(["alertdialog", "alertdialog"]);
+    });
+
+    test("The buttons' texts come from 'Dialog.texts' when the dialog doesn't have its own.", () => {
+        Dialog.texts = { ok: "Aceitar", cancel: "Cancelar" };
+
+        new Dialog({ title: "", body: "" }).open();
+        expect(buttonTexts()).toEqual(["Aceitar"]);
+        document.body.replaceChildren();
+
+        Dialog.alert({ title: "", body: "" });
+        expect(buttonTexts()).toEqual(["Aceitar"]);
+        document.body.replaceChildren();
+
+        Dialog.confirm({ title: "", body: "" });
+        expect(buttonTexts()).toEqual(["Aceitar", "Cancelar"]);
+        document.body.replaceChildren();
+
+        // its own texts first
+        Dialog.texts.ok = "Ok!";
+        Dialog.confirm({ title: "", body: "", cancelText: "Não" });
+        expect(buttonTexts()).toEqual(["Ok!", "Não"]);
     });
 });

@@ -22,7 +22,9 @@
 - `retry` has the `maxDelay` (the longest wait, however much `backoff` grows it), `jitter` (a random part of each wait, so the clients that failed together don't retry together), and `shouldRetry` (to throw an error that another attempt won't fix right away) options.
 - `timeToString` (and the `Timer`'s format) takes a `locale`, to write the `string` and `short_string` formats in that language with the browser's translations (`timeToString({ time, locale: "pt" })` is `"2 horas e 30 minutos"`), with the plural forms and the number format of the language. It's the same text as `Intl.DurationFormat`, but works in older browsers as well.
 - `announce(message, { politeness, duration })` reads a message out to the screen readers without showing it, for a change that a sighted user sees but isn't where the focus is (like "Saved", "3 results", or "Game over"). It's added to a visually hidden live region, which is in the modal dialog that is open (the rest of the page is inert then).
-- `Dialog`'s `role` option makes it an `alertdialog` (for an urgent message that needs an answer).
+- `Dialog.texts` sets the default texts of the 'ok' and 'cancel' buttons (to translate them), and the `role` option makes a dialog an `alertdialog` (for an urgent message that needs an answer).
+- `slugify` has the `unicode` option, which keeps the letters and numbers of any language (`slugify("Привет, мир!", { unicode: true })` is `"привет-мир"`) instead of only the latin ones.
+- `capitalize` takes a `locale`, for the languages with their own rules (`capitalize("istanbul", "tr")` is `"İstanbul"`).
 - The documentation is a website now (on GitHub Pages), with a playground where the components can be tried out.
 - `sleep`, `retry`, and `pollUntil` can be canceled with an `AbortSignal` (the `signal` option): they reject with its reason right away (an `AbortError` by default), without waiting for a delay or an attempt/check that is still running.
 - `withTimeout` also takes a function, which gets an `AbortSignal` that aborts when the time runs out (with the `TimeoutError` as the reason), so the work can be canceled as well (`withTimeout((signal) => fetch(url, { signal }), 5000)`). Its third argument can now be options (`{ message, signal }`), a string is still the message.
@@ -63,7 +65,7 @@
 - `round` rounds the number as it's written (`round(1.005, 2)` is `1.01`, it was `1`), and works with very large/small numbers.
 - `numberOfDigits` counts the digits of very large/small numbers as written in full (`1e21` has 22, it was 5).
 - `getRandomInt`, `getSeveralRandomInts`, and `seededRandom().int()` only return integers when the limits aren't integers.
-- `truncate` and `capitalize` no longer cut a character that takes two UTF-16 code units (like an emoji) in half.
+- `truncate` no longer cuts what is seen as one character: one that takes two UTF-16 code units (like an emoji), or one made of several (like 👨‍👩‍👧, a flag, or a letter with a separate accent, where `Intl.Segmenter` is supported). `capitalize` no longer cuts one that takes two code units in half.
 - `debounce`, `throttle`, and `Timeout` now wait for a delay longer than about 24.8 days instead of running right away (like `sleep` already did), and an `Infinity` one waits forever.
 - `retry` rejects with a `RangeError` for a `NaN` number of attempts (it threw `undefined`), and rounds a fractional one down (it waited once more after the last attempt).
 - `timeToString` throws a `RangeError` for an unknown format (it returned `undefined`).

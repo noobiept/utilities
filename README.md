@@ -105,10 +105,15 @@ const value = await ready.promise;
 ```
 
 ```ts
-import { slugify, template } from "@drk4/utilities";
+import { slugify, template, truncate, capitalize } from "@drk4/utilities";
 
 slugify("Olá, World!"); // "ola-world"
+slugify("Привет, мир!", { unicode: true }); // "привет-мир" (keeps the letters of any language)
 template("Hello, {{name}}!", { name: "World" }); // "Hello, World!"
+
+// an emoji made of several (or a letter with a separate accent) is never cut in half
+truncate("Family 👨‍👩‍👧 trip", 15); // "Family ..."
+capitalize("istanbul", "tr"); // "İstanbul" (with the rules of the language)
 ```
 
 ```ts
@@ -189,6 +194,9 @@ dialog.open();
 if (await Dialog.confirm({ title: "Restart", body: "Start a new game?" })) {
     restart();
 }
+
+// the default texts of the buttons, in the page's language
+Dialog.texts = { ok: "Aceitar", cancel: "Cancelar" };
 ```
 
 ```ts

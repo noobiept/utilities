@@ -42,6 +42,24 @@ describe("slugify", () => {
     });
 });
 
+describe("slugify with the 'unicode' option", () => {
+    test("keeps the letters and digits of every script (lowercased, with their accents).", () => {
+        expect(slugify("Привет, мир!", { unicode: true })).toBe("привет-мир");
+        expect(slugify("東京 2025", { unicode: true })).toBe("東京-2025");
+        expect(slugify("Olá, Mundo", { unicode: true })).toBe("olá-mundo");
+        expect(slugify("  Ελληνικά -- κείμενο ", { unicode: true })).toBe(
+            "ελληνικά-κείμενο"
+        );
+        // without it, they're dropped
+        expect(slugify("Привет, мир!")).toBe("");
+    });
+
+    test("writes the compatibility characters as the usual ones, and a letter with a separate accent as one.", () => {
+        expect(slugify("ﬁnal Ａ", { unicode: true })).toBe("final-a");
+        expect(slugify("cafe\u0301", { unicode: true })).toBe("café");
+    });
+});
+
 describe("truncate", () => {
     test("returns the input unchanged when it already fits.", () => {
         expect(truncate("hello", 10)).toBe("hello");
@@ -74,6 +92,33 @@ describe("truncate", () => {
         expect(truncate("hello", 1, "👉👉")).toBe("");
         expect(truncate("hello", 3, "👉👉")).toBe("👉");
     });
+
+    test("doesn't cut a character (as it's shown) that takes several code units, like an emoji made of others, a flag, or a letter with a separate accent.", () => {
+        const family = "👨‍👩‍👧"; // 8 code units
+        const flag = "🇵🇹"; // 4
+        const accented = "e\u0301"; // 'é', 2
+
+        expect(truncate(`ab${family}cd`, 9, "")).toBe("ab");
+        expect(truncate(`ab${family}cd`, 10, "")).toBe(`ab${family}`);
+        expect(truncate(`a${flag}b`, 4, "")).toBe("a");
+        expect(truncate(`caf${accented}s`, 4, "")).toBe("caf");
+        expect(truncate(`caf${accented}s`, 5, "")).toBe(`caf${accented}`);
+    });
+
+    test("Without 'Intl.Segmenter' (in Firefox before 2024), it only keeps the characters of two code units whole.", () => {
+        const descriptor = Object.getOwnPropertyDescriptor(Intl, "Segmenter");
+
+        try {
+            // as in a browser without it
+            Reflect.deleteProperty(Intl, "Segmenter");
+
+            expect(truncate("a🇵🇹b", 4, "")).toBe("a🇵");
+            expect(truncate("ab👍cd", 3, "")).toBe("ab");
+            expect(truncate("hello world", 8)).toBe("hello...");
+        } finally {
+            Object.defineProperty(Intl, "Segmenter", descriptor ?? {});
+        }
+    });
 });
 
 describe("capitalize", () => {
@@ -89,6 +134,12 @@ describe("capitalize", () => {
 
     test("returns an empty string unchanged.", () => {
         expect(capitalize("")).toBe("");
+    });
+
+    test("uppercases it like in the language of the 'locale' (and the same way in any language without one).", () => {
+        expect(capitalize("istanbul", "tr")).toBe("İstanbul");
+        expect(capitalize("istanbul")).toBe("Istanbul");
+        expect(capitalize("ábaco", "pt")).toBe("Ábaco");
     });
 
     test("uppercases a first character that takes two UTF-16 code units (regression: it only took the first half of it).", () => {
@@ -195,7 +246,28 @@ describe("properties", () => {
     const LONE_SURROGATE =
         /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
-    test("'truncate' keeps the start of the text within the length (one less at most), without cutting a character in half.", () => {
+    test("'truncate' keeps whole characters (as they're shown) from the start of the text, as many as fit in the length.", () => {
+        const segmenter = new Intl.Segmenter(undefined, {
+            granularity: "grapheme",
+        });
+        const graphemes = (str: string) =>
+            [...segmenter.segment(str)].map(({ segment }) => segment);
+
+        /**
+         * Whether `part` is the start of `str`, cut between two characters (as they're shown), with as many of them as fit in `budget`.
+         */
+        const isLongestStart = (part: string, str: string, budget: number) => {
+            const all = graphemes(str);
+            const kept = graphemes(part).length;
+
+            return (
+                all.slice(0, kept).join("") === part &&
+                part.length <= budget &&
+                // all of it, or the next one doesn't fit
+                (kept === all.length || part.length + all[kept].length > budget)
+            );
+        };
+
         fc.assert(
             fc.property(
                 text,
@@ -212,19 +284,47 @@ describe("properties", () => {
 
                     const budget = Math.max(length, 0);
                     expect(result.length).toBeLessThanOrEqual(budget);
-                    expect(result.length).toBeGreaterThanOrEqual(budget - 1);
                     expect(result).not.toMatch(LONE_SURROGATE);
 
                     if (length > ellipsis.length) {
                         expect(result.endsWith(ellipsis)).toBe(true);
                         expect(
-                            str.startsWith(
-                                result.slice(0, result.length - ellipsis.length)
+                            isLongestStart(
+                                result.slice(
+                                    0,
+                                    result.length - ellipsis.length
+                                ),
+                                str,
+                                length - ellipsis.length
                             )
                         ).toBe(true);
+                    } else {
+                        // only (the start of) the ellipsis fits
+                        expect(isLongestStart(result, ellipsis, budget)).toBe(
+                            true
+                        );
                     }
                 }
             )
+        );
+    });
+
+    test("'slugify' with the 'unicode' option gives words of letters and digits of any script joined by single hyphens, which it leaves as they are.", () => {
+        fc.assert(
+            fc.property(text, (str) => {
+                const slug = slugify(str, { unicode: true });
+
+                expect(slug).toMatch(
+                    /^([\p{L}\p{N}\p{M}]+(-[\p{L}\p{N}\p{M}]+)*)?$/u
+                );
+                expect(slugify(slug, { unicode: true })).toBe(slug);
+                // the same as without the option for latin letters and digits
+                expect(
+                    slug === "" ||
+                        /[^a-z0-9-]/.test(slug) ||
+                        slug === slugify(str)
+                ).toBe(true);
+            })
         );
     });
 

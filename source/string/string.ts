@@ -15,12 +15,32 @@ const LATIN_LETTERS: Record<string, string> = {
     ı: "i",
 };
 
+export interface SlugifyOptions {
+    /**
+     * Keeps the letters and digits of every script (lowercased, with their accents), like `"привет-мир"`, `"東京-2025"`, or `"olá-mundo"`, instead of only the latin letters (without their accents) and the digits.
+     * Browsers show them in the address bar as they are (they're percent-encoded in the request).
+     */
+    unicode?: boolean;
+}
+
 /**
  * Converts a string to a URL-friendly slug.
  * Lowercases, strips diacritics (and writes letters like `ß`, `æ` or `ł` as `ss`, `ae` or `l`), collapses non-alphanumerics into single hyphens, and trims edges.
- * Other scripts (like Greek, Cyrillic, or Chinese) aren't transliterated, so they're dropped.
+ * Other scripts (like Greek, Cyrillic, or Chinese) aren't transliterated, so they're dropped, unless the `unicode` option keeps them.
  */
-export function slugify(str: string): string {
+export function slugify(str: string, options: SlugifyOptions = {}): string {
+    if (options.unicode) {
+        return (
+            str
+                // the compatibility characters as the usual ones (like 'ﬁ' as 'fi', or a full-width 'Ａ' as 'A'), and a letter with a separate accent as one
+                .normalize("NFKC")
+                .toLowerCase()
+                .normalize("NFKC")
+                .replace(/[^\p{L}\p{N}\p{M}]+/gu, "-")
+                .replace(/^-+|-+$/g, "")
+        );
+    }
+
     return (
         str
             .normalize("NFKD")
@@ -39,8 +59,9 @@ export function slugify(str: string): string {
  * The ellipsis (default `"..."`) is included in the length budget. If the input
  * already fits, it's returned unchanged.
  *
- * The length is in UTF-16 code units (like `str.length`), and a character that takes two of them (like an emoji) is never cut in half,
- * so the result can be one shorter than `length`.
+ * The length is in UTF-16 code units (like `str.length`, and an input's `maxlength`), and it's never cut in the middle of a character as it's shown:
+ * one that takes several code units (like an emoji, a flag, or a letter with a separate accent) is kept whole or left out, so the result can be a bit shorter than `length`.
+ * (Without `Intl.Segmenter`, in Firefox before 2024, it only keeps the characters of two code units whole, like most emojis.)
  */
 export function truncate(
     str: string,
@@ -56,10 +77,37 @@ export function truncate(
     return sliceStart(str, length - ellipsis.length) + ellipsis;
 }
 
+let graphemes: Intl.Segmenter | undefined;
+
+/**
+ * The start of `str`, up to `end` (in UTF-16 code units), without cutting a character as it's shown (a grapheme) in half.
+ */
+function sliceStart(str: string, end: number) {
+    if (end >= str.length) {
+        return str;
+    }
+
+    if (typeof Intl.Segmenter !== "function") {
+        return sliceStartByCodePoint(str, end);
+    }
+
+    graphemes ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+    let cut = 0;
+    for (const { index, segment } of graphemes.segment(str)) {
+        if (index + segment.length > end) {
+            break;
+        }
+        cut = index + segment.length;
+    }
+
+    return str.slice(0, cut);
+}
+
 /**
  * The start of `str`, up to `end` (in UTF-16 code units), without cutting a surrogate pair in half (regression: an emoji cut in half left an invalid character).
  */
-function sliceStart(str: string, end: number) {
+function sliceStartByCodePoint(str: string, end: number) {
     const last = str.charCodeAt(end - 1);
 
     // a high surrogate is the first half of a pair, it's not a character on its own
@@ -72,8 +120,9 @@ function sliceStart(str: string, end: number) {
 
 /**
  * Uppercases the first character of the string. The rest is left untouched.
+ * With a `locale`, it's uppercased like in that language (in Turkish, `i` is `İ`), otherwise the same way in any language.
  */
-export function capitalize(str: string): string {
+export function capitalize(str: string, locale?: Intl.LocalesArgument): string {
     if (str.length === 0) {
         return str;
     }
@@ -81,7 +130,12 @@ export function capitalize(str: string): string {
     // the whole first character, which can take two UTF-16 code units (regression: only the first half of it was taken)
     const first = String.fromCodePoint(str.codePointAt(0)!);
 
-    return first.toUpperCase() + str.slice(first.length);
+    const upper =
+        locale === undefined
+            ? first.toUpperCase()
+            : first.toLocaleUpperCase(locale);
+
+    return upper + str.slice(first.length);
 }
 
 /**
