@@ -1,3 +1,9 @@
+/*
+ * The sizes are in 'rem'/'em', so the dialog follows the font size that the user set in the browser.
+ * The colors follow the page's color scheme: a page that supports a dark mode ('color-scheme: light dark') gets a dark dialog when the user prefers it, the others a light one.
+ * ('light-dark()' is from 2024, the line before each one is for the older browsers.)
+ */
+
 /* covers the page behind a modal dialog */
 .dialog::backdrop {
     background-color: rgba(0, 0, 0, 0.5);
@@ -10,10 +16,13 @@
     inset: auto;
     margin: 0;
     color: black;
+    color: light-dark(black, white);
     background-color: white;
-    padding: 4px;
-    min-width: 200px;
+    background-color: light-dark(white, rgb(35, 35, 35));
+    padding: 0.25rem;
+    min-width: 12.5rem;
     border: 1px solid rgba(0, 0, 0, 0.2);
+    border: 1px solid light-dark(rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.25));
     border-radius: 5px;
     /* a modal dialog is above everything else already (in the top layer), a non-modal one isn't */
     z-index: 101;
@@ -60,22 +69,30 @@
 
 .dialog hr {
     border-color: rgba(0, 0, 0, 0.2);
+    border-color: light-dark(rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.25));
     /* the default horizontal 'auto' margins would shrink it to nothing in the flex layout */
     margin-left: 0;
     margin-right: 0;
 }
 
+/* an <h2>, with the size of the text around it (instead of the size of a heading) */
 .dialogTitle {
+    font-size: 1em;
     font-weight: bold;
     margin: 0;
-    padding: 3px 10px;
+    padding: 0.2rem 0.625rem;
     background-image: linear-gradient(rgb(240, 240, 240), rgb(200, 200, 200));
+    background-image: linear-gradient(
+        light-dark(rgb(240, 240, 240), rgb(75, 75, 75)),
+        light-dark(rgb(200, 200, 200), rgb(55, 55, 55))
+    );
     border: 1px solid rgba(0, 0, 0, 0.2);
+    border: 1px solid light-dark(rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.25));
     border-radius: 3px;
 }
 
 .dialogBody {
-    margin: 20px 5px;
+    margin: 1.25rem 0.3rem;
     overflow: auto;
 }
 
@@ -85,7 +102,7 @@
 }
 
 .dialogButton {
-    font-size: 22px;
-    padding: 5px 15px;
-    margin: 5px 10px;
+    font-size: 1.375rem;
+    padding: 0.25em 0.7em;
+    margin: 0.3rem 0.625rem;
 }

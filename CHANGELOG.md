@@ -22,6 +22,7 @@
 - `retry` has the `maxDelay` (the longest wait, however much `backoff` grows it), `jitter` (a random part of each wait, so the clients that failed together don't retry together), and `shouldRetry` (to throw an error that another attempt won't fix right away) options.
 - `timeToString` (and the `Timer`'s format) takes a `locale`, to write the `string` and `short_string` formats in that language with the browser's translations (`timeToString({ time, locale: "pt" })` is `"2 horas e 30 minutos"`), with the plural forms and the number format of the language. It's the same text as `Intl.DurationFormat`, but works in older browsers as well.
 - `announce(message, { politeness, duration })` reads a message out to the screen readers without showing it, for a change that a sighted user sees but isn't where the focus is (like "Saved", "3 results", or "Game over"). It's added to a visually hidden live region, which is in the modal dialog that is open (the rest of the page is inert then).
+- `Dialog`'s `role` option makes it an `alertdialog` (for an urgent message that needs an answer).
 - The documentation is a website now (on GitHub Pages), with a playground where the components can be tried out.
 - `sleep`, `retry`, and `pollUntil` can be canceled with an `AbortSignal` (the `signal` option): they reject with its reason right away (an `AbortError` by default), without waiting for a delay or an attempt/check that is still running.
 - `withTimeout` also takes a function, which gets an `AbortSignal` that aborts when the time runs out (with the `TimeoutError` as the reason), so the work can be canceled as well (`withTimeout((signal) => fetch(url, { signal }), 5000)`). Its third argument can now be options (`{ message, signal }`), a string is still the message.
@@ -45,6 +46,9 @@
 - ❗ `Preload` now recognizes more image (`gif`, `webp`, `avif`, `svg`, `bmp`, `ico`) and audio (`oga`, `opus` as `audio_ogg`, and a new `audio` type for `wav`, `m4a`, `aac`, `flac`, `weba`) extensions, which were loaded as text. To keep loading one of them as text (the markup of an `svg` file, for example), give it the `text` type.
 - ❗ `slugify` now writes out the latin letters that don't have a diacritic to strip (`ß`, `æ`, `œ`, `ø`, `ł`, `đ`, `ð`, `þ`, `ħ`, `ŧ`, `ı`), instead of dropping them (`Straße` is `strasse` instead of `stra-e`), so some slugs change.
 - `Dialog` is now named after its title and described by its body, for assistive technologies.
+- `Dialog.alert()` and `Dialog.confirm()` are `alertdialog`s, so the screen readers read out their body right away.
+- ❗ The `Dialog`'s title is an `h2` heading (it was a `div`), so it's in the screen readers' list of headings. The included `dialog.css` keeps its size, without it the title is as big as the browser's `h2`.
+- The included `dialog.css` uses `rem`/`em` sizes (instead of pixels), so the dialog follows the font size that the user set in the browser, and it's dark when the user prefers it in a page that supports a dark mode (`color-scheme: light dark`).
 - The included `dialog.css` keeps the dialog within the window, with a long body scrolling inside it (the dialog is a flex column now).
 - `Timeout` works outside of a browser as well (it used `window.setTimeout`).
 - `Preload.loadManifest()` counts all the files before sending any, so the `complete` event comes once for the whole manifest.
@@ -74,7 +78,7 @@
 - The CI workflow only gets read access to the repository contents.
 - The documentation is built as a website (with the default TypeDoc theme, instead of markdown), published to GitHub Pages by the `docs` workflow when a version tag is pushed, together with the dev pages as a playground (`pnpm run site` builds both). The `docs/` folder isn't committed anymore, a warning fails the documentation build, and `typedoc-plugin-markdown` was removed.
 - The package check also checks that a bundler leaves out what isn't used (importing just `sleep` bundles less than a tenth of the library).
-- The e2e tests check `announce` in a modal dialog, and the dialog playground has an `announce` button.
+- The e2e tests check the dialog's roles and heading, its dark colors, that it follows the browser's font size, and `announce` in a modal dialog. The dialog playground has an `announce` button and a color scheme option.
 - Property-based tests (with `fast-check`) check the number, string, random, collision, `deepClone`, and `timeToString` functions with random values (they found the `round` bug).
 
 # v8.0.0 - 14/11/2026

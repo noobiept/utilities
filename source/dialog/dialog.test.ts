@@ -571,3 +571,32 @@ describe("Dialog", () => {
         });
     });
 });
+
+describe("Dialog's roles and heading", () => {
+    test("The title is a heading.", () => {
+        const dialog = new Dialog({ title: "The title", body: "" });
+
+        expect(dialog.title.tagName).toBe("H2");
+        expect(dialog.title.className).toBe("dialogTitle");
+    });
+
+    test("It's a 'dialog' by default (the role of the element), or an 'alertdialog'.", () => {
+        const dialog = new Dialog({ title: "", body: "" });
+        const alert = new Dialog({ title: "", body: "", role: "alertdialog" });
+        const explicit = new Dialog({ title: "", body: "", role: "dialog" });
+
+        expect(dialog.container.hasAttribute("role")).toBe(false);
+        expect(alert.container.getAttribute("role")).toBe("alertdialog");
+        expect(explicit.container.hasAttribute("role")).toBe(false);
+    });
+
+    test("'alert()' and 'confirm()' are 'alertdialog's.", () => {
+        Dialog.alert({ title: "", body: "" });
+        Dialog.confirm({ title: "", body: "" });
+
+        const roles = [...document.querySelectorAll(".dialog")].map((dialog) =>
+            dialog.getAttribute("role")
+        );
+        expect(roles).toEqual(["alertdialog", "alertdialog"]);
+    });
+});

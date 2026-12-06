@@ -16,6 +16,7 @@ window.onload = function () {
     dialogWithCustomButtons();
     dialogConfirm();
     announceMessage();
+    colorScheme();
 };
 
 function dialogModal() {
@@ -174,5 +175,13 @@ function announceMessage() {
     button.onclick = () => {
         count++;
         announce(`Message number ${count}.`);
+    };
+}
+
+function colorScheme() {
+    const select = document.getElementById("ColorScheme");
+
+    select.onchange = () => {
+        document.documentElement.style.colorScheme = select.value;
     };
 }

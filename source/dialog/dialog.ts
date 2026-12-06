@@ -33,6 +33,8 @@ export interface DialogArgs {
     closeOnOverlay?: boolean; // close a modal dialog when clicking outside of it (on its backdrop)
     buttons?: DialogButtonsArg; // either one of the included options or pass your own buttons implementation (by default the 'ok' button is included)
     position?: DialogPosition;
+    /** `"alertdialog"` for an urgent message that needs an answer (like a confirmation), which screen readers read out right away (`"dialog"` by default). `Dialog.alert()` and `Dialog.confirm()` are `alertdialog`s. */
+    role?: "dialog" | "alertdialog";
 }
 
 export interface DialogAlertArgs {
@@ -100,7 +102,7 @@ function isOutside(element: Element, event: MouseEvent) {
  *
  * It's a `<dialog>` element. A modal dialog is opened with `showModal()`, so the browser takes care of what is behind it (it's inert, and the dialog's `::backdrop` covers it), moves the focus into the dialog (to its first control, or the dialog itself), gives the focus back once it's closed, and closes it on the 'escape' key.
  * A non-modal dialog is shown without taking the focus.
- * For assistive technologies, it's named after its title and described by its body.
+ * For assistive technologies, it's named after its title (which is a heading, an `<h2>`) and described by its body.
  *
  * There's some basic styling available, that you can import in case there's no need for custom styling (may require to setup a css/style loader on your build configuration).
  *
@@ -127,6 +129,7 @@ export class Dialog {
                 title: args.title,
                 body: args.body,
                 position: args.position,
+                role: "alertdialog",
                 buttons: [
                     createButton(args.okText ?? "Ok", () => dialog.close()),
                 ],
@@ -155,6 +158,7 @@ export class Dialog {
                 title: args.title,
                 body: args.body,
                 position: args.position,
+                role: "alertdialog",
                 buttons: [ok, cancel],
                 onClose: () => resolve(confirmed),
             });
@@ -196,13 +200,18 @@ export class Dialog {
 
     private createContainer(args: DialogArgs) {
         const container = document.createElement("dialog");
-        const title = document.createElement("div");
+        // a heading, so it can be found like the other sections of the page (with a screen reader's list of headings)
+        const title = document.createElement("h2");
         const body = document.createElement("div");
 
         title.className = "dialogTitle";
         body.className = "dialogBody";
 
         container.className = "dialog";
+
+        if (args.role === "alertdialog") {
+            container.setAttribute("role", "alertdialog");
+        }
 
         // named after its title and described by its body
         const id = ++DIALOG_COUNT;

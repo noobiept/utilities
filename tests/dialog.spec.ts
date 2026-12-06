@@ -128,6 +128,54 @@ test.describe("Dialog", () => {
         expect(
             await dialog.evaluate((element) => element.matches(":modal"))
         ).toBe(true);
+
+        // its title is a heading, so it's in the screen readers' list of headings
+        await expect(
+            dialog.getByRole("heading", { level: 2, name: "A Dialog" })
+        ).toBeVisible();
+    });
+
+    test("Should follow the page's color scheme.", async ({ page }) => {
+        await page.emulateMedia({ colorScheme: "dark" });
+        const background = async () => {
+            await withDialog(
+                page,
+                `new Dialog({ title: "Colors", body: "" }).open();`
+            );
+            const dialog = page.getByRole("dialog", { name: "Colors" });
+            const color = await dialog.evaluate(
+                (element) => getComputedStyle(element).backgroundColor
+            );
+
+            await page.keyboard.press("Escape");
+            await expect(dialog).toHaveCount(0);
+            return color;
+        };
+
+        // light in a page that doesn't support a dark mode (even when the user prefers it), so it doesn't stand out
+        expect(await background()).toBe("rgb(255, 255, 255)");
+
+        // the page supports both, so it's the user's preference
+        await page.selectOption("#ColorScheme", "light dark");
+        expect(await background()).toBe("rgb(35, 35, 35)");
+
+        await page.emulateMedia({ colorScheme: "light" });
+        expect(await background()).toBe("rgb(255, 255, 255)");
+    });
+
+    test("Should follow the font size that the user set in the browser.", async ({
+        page,
+    }) => {
+        await page.evaluate(() => {
+            document.documentElement.style.fontSize = "32px";
+        });
+        await page.locator("#OpenModalDialog").click();
+
+        // 1.375rem, so twice its size with the default 16px
+        await expect(page.locator(".dialogButton")).toHaveCSS(
+            "font-size",
+            "44px"
+        );
     });
 
     test("Should keep a long body within the window, where it scrolls (regression: the rest of the dialog was out of reach).", async ({
@@ -248,9 +296,10 @@ test.describe("Dialog", () => {
         expect(await answer("cancel")).toBe(false);
 
         const escaped = answer("escape");
+        // an 'alertdialog', so the screen readers read out its body right away
         await expect(
-            page.getByRole("dialog", { name: "Delete" })
-        ).toBeVisible();
+            page.getByRole("alertdialog", { name: "Delete" })
+        ).toHaveAccessibleDescription("Delete the file?");
         // the focus is on its first button, 'Delete'
         await expect(
             page.getByRole("button", { name: "Delete" })
