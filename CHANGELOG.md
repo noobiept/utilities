@@ -17,6 +17,9 @@
 - `clamp`, `lerp`, `inverseLerp`, and `mapRange`.
 - `circleBoxCollision`.
 - `seededRandom` has `getState()` and `setState()`, to save where its sequence is (with a saved game, for example) and continue it later.
+- `mapConcurrent(items, fn, { concurrency, signal })` maps the items with an async function, with at most `concurrency` calls at the same time, and resolves with the results in order. When one fails, it rejects with its error right away, and the signal given to the calls that are still running aborts.
+- `memoizeAsync(fn, { key, ttl })` caches the results of an async function, so the calls with the same key share one (even the ones made while it's still running). A call that fails isn't cached.
+- `retry` has the `maxDelay` (the longest wait, however much `backoff` grows it), `jitter` (a random part of each wait, so the clients that failed together don't retry together), and `shouldRetry` (to throw an error that another attempt won't fix right away) options.
 - The documentation is a website now (on GitHub Pages), with a playground where the components can be tried out.
 - `sleep`, `retry`, and `pollUntil` can be canceled with an `AbortSignal` (the `signal` option): they reject with its reason right away (an `AbortError` by default), without waiting for a delay or an attempt/check that is still running.
 - `withTimeout` also takes a function, which gets an `AbortSignal` that aborts when the time runs out (with the `TimeoutError` as the reason), so the work can be canceled as well (`withTimeout((signal) => fetch(url, { signal }), 5000)`). Its third argument can now be options (`{ message, signal }`), a string is still the message.

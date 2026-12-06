@@ -7,6 +7,8 @@ import {
     pollUntil,
     debounce,
     throttle,
+    mapConcurrent,
+    memoizeAsync,
     TimeoutError,
 } from "./async.js";
 
@@ -757,5 +759,382 @@ describe("TimeoutError", () => {
     test("uses a default message when none is provided.", () => {
         const err = new TimeoutError();
         expect(err.message).toBe("Operation timed out");
+    });
+});
+
+describe("retry (shouldRetry, maxDelay, and jitter)", () => {
+    test("Throws an error right away when 'shouldRetry' returns false for it.", async () => {
+        const fn = vi
+            .fn()
+            .mockRejectedValueOnce(new Error("temporary"))
+            .mockRejectedValueOnce(new Error("fatal"))
+            .mockResolvedValue("never");
+        const shouldRetry = vi.fn(
+            (error: unknown) => (error as Error).message !== "fatal"
+        );
+        const onError = vi.fn();
+
+        const promise = retry(fn, {
+            attempts: 5,
+            delay: 10,
+            shouldRetry,
+            onError,
+        });
+        const rejection = expect(promise).rejects.toThrow("fatal");
+        await vi.advanceTimersByTimeAsync(10);
+        await rejection;
+
+        expect(fn).toHaveBeenCalledTimes(2);
+        expect(shouldRetry.mock.calls).toEqual([
+            [new Error("temporary"), 1],
+            [new Error("fatal"), 2],
+        ]);
+        // still called for every failure
+        expect(onError).toHaveBeenCalledTimes(2);
+    });
+
+    test("Isn't asked about the last attempt's error.", async () => {
+        const shouldRetry = vi.fn(() => true);
+        const promise = retry(() => Promise.reject(new Error("fails")), {
+            attempts: 2,
+            shouldRetry,
+        });
+
+        await expect(promise).rejects.toThrow("fails");
+        expect(shouldRetry).toHaveBeenCalledTimes(1);
+    });
+
+    test("'maxDelay' limits how much 'backoff' grows the delay.", async () => {
+        const fn = vi.fn(async () => {
+            throw new Error("fails");
+        });
+
+        retry(fn, {
+            attempts: 4,
+            delay: 100,
+            backoff: 10,
+            maxDelay: 300,
+        }).catch(() => {});
+
+        // waits 100, then 300 (instead of 1000), and 300 again (instead of 10000)
+        await vi.advanceTimersByTimeAsync(100);
+        expect(fn).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(299);
+        expect(fn).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(fn).toHaveBeenCalledTimes(3);
+        await vi.advanceTimersByTimeAsync(300);
+        expect(fn).toHaveBeenCalledTimes(4);
+    });
+
+    test("'jitter' makes that part of the wait random.", async () => {
+        const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+        const fn = vi.fn(async () => {
+            throw new Error("fails");
+        });
+
+        retry(fn, { attempts: 3, delay: 1000, jitter: 0.5 }).catch(() => {});
+
+        // half of the delay is random: 1000 * (1 - 0.5 * 0.5)
+        await vi.advanceTimersByTimeAsync(749);
+        expect(fn).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(fn).toHaveBeenCalledTimes(2);
+
+        // all of it is random with 'jitter: 1', so it can be any wait from none to the whole delay
+        random.mockReturnValue(0.75);
+        const other = vi.fn(async () => {
+            throw new Error("fails");
+        });
+        retry(other, { attempts: 2, delay: 1000, jitter: 1 }).catch(() => {});
+
+        await vi.advanceTimersByTimeAsync(249);
+        expect(other).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(other).toHaveBeenCalledTimes(2);
+    });
+
+    test("Rejects with a RangeError for a 'jitter' that isn't between 0 and 1.", async () => {
+        const fn = vi.fn();
+
+        for (const jitter of [-0.1, 1.5, NaN]) {
+            await expect(
+                retry(fn, { attempts: 2, jitter })
+            ).rejects.toBeInstanceOf(RangeError);
+        }
+        expect(fn).not.toHaveBeenCalled();
+    });
+});
+
+describe("mapConcurrent", () => {
+    test("Maps the items with at most 'concurrency' calls at the same time, and resolves with the results in order.", async () => {
+        let running = 0;
+        let mostRunning = 0;
+        const fn = vi.fn(async (item: number, index: number) => {
+            running++;
+            mostRunning = Math.max(mostRunning, running);
+            await sleep(item);
+            running--;
+            return `${index}:${item * 2}`;
+        });
+
+        const promise = mapConcurrent([30, 10, 20, 5, 15], fn, {
+            concurrency: 2,
+        });
+
+        // only the first two start
+        expect(fn).toHaveBeenCalledTimes(2);
+
+        // 10 is done at 10 → 20 starts, 30 is done at 30 → 5 starts, 20 is done at 30 → 15 starts, ...
+        await vi.advanceTimersByTimeAsync(10);
+        expect(fn).toHaveBeenCalledTimes(3);
+        await vi.advanceTimersByTimeAsync(100);
+
+        await expect(promise).resolves.toEqual([
+            "0:60",
+            "1:20",
+            "2:40",
+            "3:10",
+            "4:30",
+        ]);
+        expect(mostRunning).toBe(2);
+    });
+
+    test("Starts all of them at once with an 'Infinity' concurrency.", async () => {
+        const fn = vi.fn((item: number) => sleep(item).then(() => item));
+        const promise = mapConcurrent([3, 2, 1], fn, {
+            concurrency: Infinity,
+        });
+
+        expect(fn).toHaveBeenCalledTimes(3);
+        await vi.advanceTimersByTimeAsync(3);
+        await expect(promise).resolves.toEqual([3, 2, 1]);
+    });
+
+    test("Takes any iterable, and a function that returns a value (instead of a promise).", async () => {
+        await expect(
+            mapConcurrent(new Set(["a", "b"]), (item) => item.toUpperCase(), {
+                concurrency: 1,
+            })
+        ).resolves.toEqual(["A", "B"]);
+    });
+
+    test("Resolves with an empty array for no items.", async () => {
+        const fn = vi.fn();
+
+        await expect(
+            mapConcurrent([], fn, { concurrency: 2 })
+        ).resolves.toEqual([]);
+        expect(fn).not.toHaveBeenCalled();
+    });
+
+    test("Rejects with the error of a call that fails right away, doesn't start the items that are left, and aborts the signal of the running ones.", async () => {
+        const error = new Error("fails");
+        const signals: AbortSignal[] = [];
+        const fn = vi.fn(
+            async (item: number, _index: number, signal: AbortSignal) => {
+                signals.push(signal);
+                await sleep(item);
+
+                if (item === 10) {
+                    throw error;
+                }
+                return item;
+            }
+        );
+
+        const promise = mapConcurrent([50, 10, 50, 50], fn, {
+            concurrency: 2,
+        });
+        const rejection = expect(promise).rejects.toBe(error);
+
+        await vi.advanceTimersByTimeAsync(10);
+        await rejection;
+
+        expect(fn).toHaveBeenCalledTimes(2);
+        expect(signals[0].aborted).toBe(true);
+        expect(signals[0].reason).toBe(error);
+
+        // the call that was still running finishing later doesn't change anything
+        await vi.advanceTimersByTimeAsync(100);
+        expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    test("Rejects when a call throws (instead of returning a rejected promise).", async () => {
+        const fn = vi.fn((item: number) => {
+            if (item === 2) {
+                throw new Error("throws");
+            }
+            return sleep(10).then(() => item);
+        });
+
+        await expect(
+            mapConcurrent([1, 2, 3], fn, { concurrency: 5 })
+        ).rejects.toThrow("throws");
+        expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    test("Can be canceled with an AbortSignal: rejects with its reason right away, and aborts the signal of the running calls.", async () => {
+        const controller = new AbortController();
+        const signals: AbortSignal[] = [];
+        // they stop when their signal aborts (and reject, which doesn't change the result)
+        const fn = vi.fn(
+            (item: number, _index: number, signal: AbortSignal) => {
+                signals.push(signal);
+                return sleep(1000, { signal }).then(() => item);
+            }
+        );
+
+        const promise = mapConcurrent([1, 2, 3], fn, {
+            concurrency: 2,
+            signal: controller.signal,
+        });
+        const reason = new Error("canceled");
+        controller.abort(reason);
+
+        await expect(promise).rejects.toBe(reason);
+        expect(signals[0].aborted).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    test("Rejects without calling 'fn' when the signal is aborted already.", async () => {
+        const fn = vi.fn();
+
+        await expect(
+            mapConcurrent([1], fn, {
+                concurrency: 1,
+                signal: AbortSignal.abort(),
+            })
+        ).rejects.toHaveProperty("name", "AbortError");
+        expect(fn).not.toHaveBeenCalled();
+    });
+
+    test("Rejects with a RangeError for a 'concurrency' that is less than 1.", async () => {
+        const fn = vi.fn();
+
+        for (const concurrency of [0, 0.5, -1, NaN]) {
+            await expect(
+                mapConcurrent([1], fn, { concurrency })
+            ).rejects.toBeInstanceOf(RangeError);
+        }
+        expect(fn).not.toHaveBeenCalled();
+    });
+});
+
+describe("memoizeAsync", () => {
+    test("Runs the function once for each key (the first argument by default), even for the calls made while it's still running.", async () => {
+        const fn = vi.fn((id: string) => sleep(10).then(() => `user ${id}`));
+        const getUser = memoizeAsync(fn);
+
+        const promises = [getUser("1"), getUser("1"), getUser("2")];
+        await vi.advanceTimersByTimeAsync(10);
+
+        await expect(Promise.all(promises)).resolves.toEqual([
+            "user 1",
+            "user 1",
+            "user 2",
+        ]);
+        await expect(getUser("1")).resolves.toBe("user 1");
+        expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    test("Doesn't cache a call that fails (or throws), so the next one tries again.", async () => {
+        const fn = vi
+            .fn()
+            .mockRejectedValueOnce(new Error("fails"))
+            .mockImplementationOnce(() => {
+                throw new Error("throws");
+            })
+            .mockResolvedValue("works");
+        const memoized = memoizeAsync(fn);
+
+        await expect(memoized()).rejects.toThrow("fails");
+        await expect(memoized()).rejects.toThrow("throws");
+        await expect(memoized()).resolves.toBe("works");
+        await expect(memoized()).resolves.toBe("works");
+        expect(fn).toHaveBeenCalledTimes(3);
+    });
+
+    test("Keeps a result for 'ttl' milliseconds from when it resolves.", async () => {
+        const fn = vi.fn(() => sleep(100).then(() => "value"));
+        const memoized = memoizeAsync(fn, { ttl: 50 });
+
+        memoized();
+        await vi.advanceTimersByTimeAsync(149);
+        await memoized();
+        expect(fn).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(1);
+        memoized();
+        expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    test("With a 'ttl' of 0 (or 'NaN'), only the calls made while it's running share it.", async () => {
+        for (const ttl of [0, NaN]) {
+            const fn = vi.fn(() => sleep(10).then(() => "value"));
+            const memoized = memoizeAsync(fn, { ttl });
+
+            memoized();
+            memoized();
+            await vi.advanceTimersByTimeAsync(10);
+            expect(fn).toHaveBeenCalledTimes(1);
+
+            memoized();
+            expect(fn).toHaveBeenCalledTimes(2);
+        }
+    });
+
+    test("Caches by the 'key' of the arguments.", async () => {
+        const fn = vi.fn(async (x: number, y: number) => x + y);
+        const add = memoizeAsync(fn, { key: (x, y) => `${x},${y}` });
+
+        await expect(add(1, 2)).resolves.toBe(3);
+        await expect(add(1, 2)).resolves.toBe(3);
+        await expect(add(1, 3)).resolves.toBe(4);
+        expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    test("Forgets a result with 'delete()', or all of them with 'clear()'.", async () => {
+        const fn = vi.fn(async (id: number) => id);
+        const memoized = memoizeAsync(fn);
+
+        await memoized(1);
+        await memoized(2);
+        expect(memoized.delete(1)).toBe(true);
+        expect(memoized.delete(1)).toBe(false);
+
+        await memoized(1);
+        await memoized(2);
+        expect(fn).toHaveBeenCalledTimes(3);
+
+        memoized.clear();
+        await memoized(1);
+        await memoized(2);
+        expect(fn).toHaveBeenCalledTimes(5);
+    });
+
+    test("A call that fails after it was deleted (and called again) doesn't remove the new one.", async () => {
+        const fn = vi
+            .fn()
+            .mockImplementationOnce(() =>
+                sleep(20).then(() => Promise.reject(new Error("old")))
+            )
+            .mockImplementation(() => sleep(10).then(() => "new"));
+        const memoized = memoizeAsync(fn);
+
+        const old = memoized();
+        const oldRejection = expect(old).rejects.toThrow("old");
+        memoized.delete();
+        const current = memoized();
+
+        await vi.advanceTimersByTimeAsync(20);
+        await oldRejection;
+        await expect(current).resolves.toBe("new");
+
+        // the new result is still cached
+        await expect(memoized()).resolves.toBe("new");
+        expect(fn).toHaveBeenCalledTimes(2);
     });
 });

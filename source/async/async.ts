@@ -139,6 +139,12 @@ export interface RetryOptions {
     delay?: number;
     /** Multiplier applied to `delay` after each failed attempt. Defaults to 1 (constant delay). */
     backoff?: number;
+    /** The longest wait between attempts (in milliseconds), however much `backoff` grows the delay. No limit by default. */
+    maxDelay?: number;
+    /** How much of each wait is random, from `0` (none, the default) to `1` (anywhere from no wait to the whole delay). With `0.5`, a delay of 1000 waits between 500 and 1000 milliseconds. So the clients that failed at the same time (when a server went down, for example) don't all try again at the same time. */
+    jitter?: number;
+    /** Whether to try again after this error (with the 1-indexed attempt number). All errors are retried by default: return `false` for one that another attempt won't fix (like a "not found" response), and it's thrown right away. */
+    shouldRetry?: (error: unknown, attempt: number) => boolean;
     /** Called with the error and the (1-indexed) attempt number after each failure. */
     onError?: (error: unknown, attempt: number) => void;
     /** Stops retrying: the promise rejects with the signal's reason (an `AbortError` `DOMException` by default), right away (without waiting for an attempt that is still running, give the signal to `fn` as well to cancel it). */
@@ -147,19 +153,42 @@ export interface RetryOptions {
 
 /**
  * Runs `fn`, retrying on rejection up to `attempts` times. Returns the first
- * successful result. If every attempt fails, the last error is re-thrown.
+ * successful result. If every attempt fails (or `shouldRetry` returns `false`), the last error is re-thrown.
  * It can be canceled with an `AbortSignal` (`options.signal`).
+ *
+ *     // waits 100, 200, 400, ... milliseconds (up to 5 seconds), a random part of it, and doesn't retry a 404
+ *     const data = await retry(() => request(url), {
+ *         attempts: 10,
+ *         delay: 100,
+ *         backoff: 2,
+ *         maxDelay: 5000,
+ *         jitter: 0.5,
+ *         shouldRetry: (error) => !(error instanceof NotFoundError),
+ *     });
+ *
+ * Rejects with a `RangeError` if `attempts` is less than 1, or `jitter` isn't between 0 and 1.
  */
 export async function retry<T>(
     fn: () => Promise<T> | T,
     options: RetryOptions
 ): Promise<T> {
-    const { delay = 0, backoff = 1, onError, signal } = options;
+    const {
+        delay = 0,
+        backoff = 1,
+        maxDelay = Infinity,
+        jitter = 0,
+        shouldRetry,
+        onError,
+        signal,
+    } = options;
     const attempts = Math.floor(options.attempts);
 
     // written this way so 'NaN' fails the check as well (regression: it threw 'undefined' without calling 'fn')
     if (!(attempts >= 1)) {
         throw new RangeError("retry: 'attempts' must be >= 1.");
+    }
+    if (!(jitter >= 0 && jitter <= 1)) {
+        throw new RangeError("retry: 'jitter' must be between 0 and 1.");
     }
     let currentDelay = delay;
     let lastError: unknown;
@@ -177,11 +206,14 @@ export async function retry<T>(
             lastError = err;
             onError?.(err, i);
 
-            if (i >= attempts) {
+            if (i >= attempts || (shouldRetry && !shouldRetry(err, i))) {
                 break;
             }
-            if (currentDelay > 0) {
-                await sleep(currentDelay, { signal });
+
+            const wait =
+                Math.min(currentDelay, maxDelay) * (1 - jitter * Math.random());
+            if (wait > 0) {
+                await sleep(wait, { signal });
             }
             currentDelay *= backoff;
         }
@@ -240,6 +272,181 @@ export async function pollUntil<T>(
         // without sleeping past the deadline, so the last check is right at it (a check that settles right away still counts there)
         await sleep(Math.min(interval, remaining), { signal });
     }
+}
+
+export interface MapConcurrentOptions {
+    /** How many items are mapped at the same time (at least 1, a fraction is rounded down). `Infinity` maps all of them at once. */
+    concurrency: number;
+    /** Stops mapping: the promise rejects with the signal's reason (an `AbortError` `DOMException` by default) right away, the items that are left aren't started, and the signal given to the running `fn` calls aborts. */
+    signal?: AbortSignal;
+}
+
+/**
+ * Maps the items with an async function, with at most `concurrency` of the calls running at the same time (to not send a hundred requests at once, for example).
+ * Resolves with the results in the same order as the items.
+ *
+ * When a call fails, it rejects with its error right away: the items that are left aren't started, and the signal given to the calls that are still running aborts (with that error as the reason), so they can be canceled as well.
+ *
+ *     const pages = await mapConcurrent(
+ *         urls,
+ *         (url, index, signal) => fetch(url, { signal }).then((response) => response.text()),
+ *         { concurrency: 4 }
+ *     );
+ *
+ * Rejects with a `RangeError` if `concurrency` is less than 1.
+ */
+export function mapConcurrent<T, R>(
+    items: Iterable<T>,
+    fn: (item: T, index: number, signal: AbortSignal) => PromiseLike<R> | R,
+    options: MapConcurrentOptions
+): Promise<R[]> {
+    const { signal } = options;
+    const concurrency = Math.floor(options.concurrency);
+    const list = Array.from(items);
+
+    return new Promise<R[]>((resolve, reject) => {
+        // written this way so 'NaN' fails the check as well
+        if (!(concurrency >= 1)) {
+            reject(
+                new RangeError("mapConcurrent: 'concurrency' must be >= 1.")
+            );
+            return;
+        }
+        if (signal?.aborted) {
+            reject(signal.reason);
+            return;
+        }
+
+        const results = new Array<R>(list.length);
+        // for the calls, it aborts when one of them fails or the caller's signal aborts
+        const controller = new AbortController();
+        let next = 0; // the index of the next item to start
+        let running = 0;
+        let settled = false;
+
+        const fail = (reason: unknown) => {
+            if (settled) {
+                return;
+            }
+
+            settled = true;
+            stopListening();
+            reject(reason);
+            controller.abort(reason);
+        };
+
+        const startNext = () => {
+            while (!settled && running < concurrency && next < list.length) {
+                const index = next++;
+                let result: PromiseLike<R> | R;
+
+                running++;
+                try {
+                    result = fn(list[index], index, controller.signal);
+                } catch (error) {
+                    fail(error);
+                    return;
+                }
+
+                Promise.resolve(result).then((value) => {
+                    running--;
+
+                    if (settled) {
+                        return;
+                    }
+
+                    results[index] = value;
+
+                    if (running === 0 && next >= list.length) {
+                        settled = true;
+                        stopListening();
+                        resolve(results);
+                    } else {
+                        startNext();
+                    }
+                }, fail);
+            }
+        };
+
+        if (list.length === 0) {
+            resolve(results);
+            return;
+        }
+
+        // (after the 'aborted' check, so it doesn't call 'fail' right away, before this is set)
+        const stopListening = onAbort(signal, fail);
+        startNext();
+    });
+}
+
+export interface MemoizeAsyncOptions<Args extends unknown[]> {
+    /** The key that a result is cached under, from the arguments of the call. The first argument by default (compared like the keys of a `Map`, so an object by reference). For several arguments, return a string made of them (like `` (x, y) => `${x},${y}` ``). */
+    key?: (...args: Args) => unknown;
+    /** How long a result is kept (in milliseconds, from when it resolves). Forever by default. With `0`, only the calls made while it's still running share it. An expired result is dropped on the next call with its key (or with `delete()`/`clear()`). */
+    ttl?: number;
+}
+
+export interface MemoizedAsync<Args extends unknown[], R> {
+    (...args: Args): Promise<R>;
+    /** Forgets the result of these arguments (their key), so the next call runs the function again. Returns whether there was one. */
+    delete(...args: Args): boolean;
+    /** Forgets all the results. */
+    clear(): void;
+}
+
+/**
+ * Caches the results of an async function (like a request), so it runs only once for each key (the first argument by default):
+ * the calls with the same key share its result, even the ones made while it's still running.
+ * A call that fails isn't cached, so the next one tries again.
+ *
+ *     const getUser = memoizeAsync((id: string) => fetch(`/users/${id}`).then((response) => response.json()), { ttl: 60_000 });
+ *
+ *     // a single request
+ *     const [a, b] = await Promise.all([getUser("1"), getUser("1")]);
+ */
+export function memoizeAsync<Args extends unknown[], R>(
+    fn: (...args: Args) => PromiseLike<R> | R,
+    options: MemoizeAsyncOptions<Args> = {}
+): MemoizedAsync<Args, R> {
+    const { key = (...args: Args) => args[0], ttl = Infinity } = options;
+    // 'expires' is in 'performance.now()' time (so a change to the system clock doesn't expire them), it's 'Infinity' while it's running
+    const cache = new Map<unknown, { promise: Promise<R>; expires: number }>();
+
+    const memoized = ((...args: Args) => {
+        const cacheKey = key(...args);
+        let entry = cache.get(cacheKey);
+
+        // written this way so a 'NaN' expiry (from a 'NaN' ttl) counts as expired
+        if (!entry || !(entry.expires > performance.now())) {
+            const current = {
+                // a function that throws rejects as well
+                promise: new Promise<R>((resolve) => resolve(fn(...args))),
+                expires: Infinity,
+            };
+
+            cache.set(cacheKey, current);
+            current.promise.then(
+                () => {
+                    current.expires = performance.now() + ttl;
+                },
+                () => {
+                    // unless it was deleted (and maybe called again) in the meantime
+                    if (cache.get(cacheKey) === current) {
+                        cache.delete(cacheKey);
+                    }
+                }
+            );
+            entry = current;
+        }
+
+        // a promise of its own for each call, so an error that a caller doesn't handle is still reported as an unhandled rejection (the cache handles the shared one)
+        return entry.promise.then();
+    }) as MemoizedAsync<Args, R>;
+
+    memoized.delete = (...args: Args) => cache.delete(key(...args));
+    memoized.clear = () => cache.clear();
+
+    return memoized;
 }
 
 export interface Debounced<Args extends unknown[]> {

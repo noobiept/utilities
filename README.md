@@ -15,7 +15,7 @@ It's compiled to ES2022, and works in the browsers from 2022 on (Chrome/Edge 98,
 
 | Category                | Functions / classes                                                                                                                               |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Async**               | `sleep` · `retry` · `debounce` · `throttle` · `withTimeout` · `pollUntil` · `deferred`                                                            |
+| **Async**               | `sleep` · `retry` · `debounce` · `throttle` · `withTimeout` · `pollUntil` · `deferred` · `mapConcurrent` · `memoizeAsync`                         |
 | **Random**              | `pickOne` · `pickN` · `weightedPick` · `seededRandom`                                                                                             |
 | **Array**               | `shuffle`                                                                                                                                         |
 | **String**              | `slugify` · `truncate` · `template` · `capitalize` · `escapeHtml` · `escapeRegExp` · `randomString`                                               |
@@ -41,11 +41,15 @@ import { sleep, debounce, retry } from "@drk4/utilities";
 // only fire the search once the user pauses typing for 200ms
 const onInput = debounce((query) => search(query), 200);
 
-// retry a flaky operation up to 3 times with exponential backoff
-const data = await retry(() => fetch("/api/data").then((r) => r.json()), {
-    attempts: 3,
+// retry a flaky operation up to 5 times with exponential backoff (100, 200, 400... ms, up to 1 second, a random half of it),
+// but not when it can't work
+const data = await retry(() => request("/api/data"), {
+    attempts: 5,
     delay: 100,
     backoff: 2,
+    maxDelay: 1000,
+    jitter: 0.5,
+    shouldRetry: (error) => !(error instanceof NotFoundError),
 });
 
 await sleep(500); // promise-based delay
@@ -70,6 +74,23 @@ const job = await pollUntil(
             .then((r) => r.json())
             .then((job) => job.done && job),
     { interval: 1000, timeout: 60_000, signal: controller.signal }
+);
+```
+
+```ts
+import { mapConcurrent, memoizeAsync } from "@drk4/utilities";
+
+// download them all, 4 at a time (if one fails, the others are canceled)
+const pages = await mapConcurrent(
+    urls,
+    (url, index, signal) => fetch(url, { signal }).then((r) => r.text()),
+    { concurrency: 4 }
+);
+
+// a single request for each user (even while it's still loading), kept for a minute
+const getUser = memoizeAsync(
+    (id: string) => fetch(`/api/users/${id}`).then((r) => r.json()),
+    { ttl: 60_000 }
 );
 ```
 
