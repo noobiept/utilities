@@ -73,6 +73,7 @@
 - The CI workflow only gets read access to the repository contents.
 - The documentation is built as a website (with the default TypeDoc theme, instead of markdown), published to GitHub Pages by the `docs` workflow when a version tag is pushed, together with the dev pages as a playground (`pnpm run site` builds both). The `docs/` folder isn't committed anymore, a warning fails the documentation build, and `typedoc-plugin-markdown` was removed.
 - The package check also checks that a bundler leaves out what isn't used (importing just `sleep` bundles less than a tenth of the library).
+- Property-based tests (with `fast-check`) check the number, string, random, collision, `deepClone`, and `timeToString` functions with random values (they found the `round` bug).
 
 # v8.0.0 - 14/11/2026
 

@@ -1,4 +1,5 @@
 import { describe, test, expect } from "vitest";
+import fc from "fast-check";
 import {
     boxBoxCollision,
     circleBoxCollision,
@@ -97,5 +98,79 @@ describe("circleBoxCollision", () => {
         expect(circleBoxCollision(8, 15, 5, ...box)).toBe(true);
         expect(circleBoxCollision(20, 15, 1, ...box)).toBe(true);
         expect(circleBoxCollision(20, 15, 100, ...box)).toBe(true);
+    });
+});
+
+describe("properties", () => {
+    const coordinate = fc.integer({ min: -100, max: 100 });
+    const size = fc.integer({ min: 0, max: 50 });
+
+    test("'circleBoxCollision' agrees with the other collision functions.", () => {
+        fc.assert(
+            fc.property(
+                coordinate,
+                coordinate,
+                size,
+                coordinate,
+                coordinate,
+                size,
+                size,
+                (circleX, circleY, radius, boxX, boxY, boxWidth, boxHeight) => {
+                    const box = [boxX, boxY, boxWidth, boxHeight] as const;
+                    const collides = circleBoxCollision(
+                        circleX,
+                        circleY,
+                        radius,
+                        ...box
+                    );
+                    const corners = [
+                        [boxX, boxY],
+                        [boxX + boxWidth, boxY],
+                        [boxX, boxY + boxHeight],
+                        [boxX + boxWidth, boxY + boxHeight],
+                    ];
+
+                    // a circle with no radius is a point
+                    expect(
+                        circleBoxCollision(circleX, circleY, 0, ...box)
+                    ).toBe(pointBoxCollision(circleX, circleY, ...box));
+
+                    // its center is in the box, or a corner of the box is in the circle
+                    if (
+                        pointBoxCollision(circleX, circleY, ...box) ||
+                        corners.some(([x, y]) =>
+                            circlePointCollision(circleX, circleY, radius, x, y)
+                        )
+                    ) {
+                        expect(collides).toBe(true);
+                    }
+
+                    // the box around the circle doesn't touch the box
+                    if (
+                        !boxBoxCollision(
+                            circleX - radius,
+                            circleY - radius,
+                            2 * radius,
+                            2 * radius,
+                            ...box
+                        )
+                    ) {
+                        expect(collides).toBe(false);
+                    }
+
+                    // a larger circle collides as well
+                    if (collides) {
+                        expect(
+                            circleBoxCollision(
+                                circleX,
+                                circleY,
+                                radius + 1,
+                                ...box
+                            )
+                        ).toBe(true);
+                    }
+                }
+            )
+        );
     });
 });

@@ -1,4 +1,5 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
+import fc from "fast-check";
 import { pickOne, pickN, weightedPick, seededRandom } from "./random.js";
 
 afterEach(() => {
@@ -328,5 +329,90 @@ describe("seededRandom", () => {
                 b.weightedPick(items, weights)
             );
         }
+    });
+});
+
+describe("properties", () => {
+    const seed = fc.integer({ min: 0, max: 2 ** 32 - 1 });
+
+    test("'seededRandom' continues with the same numbers from a saved state (or as the seed of another one).", () => {
+        fc.assert(
+            fc.property(seed, fc.nat({ max: 50 }), (s, skip) => {
+                const random = seededRandom(s);
+
+                for (let i = 0; i < skip; i++) {
+                    random.next();
+                }
+
+                const state = random.getState();
+                const next = [random.next(), random.next(), random.next()];
+
+                random.setState(state);
+                expect([random.next(), random.next(), random.next()]).toEqual(
+                    next
+                );
+                expect(seededRandom(state).next()).toBe(next[0]);
+                next.forEach((value) => {
+                    expect(value).toBeGreaterThanOrEqual(0);
+                    expect(value).toBeLessThan(1);
+                });
+            })
+        );
+    });
+
+    test("'weightedPick' only picks an item with a positive weight (and nothing when there isn't one).", () => {
+        const weight = fc.oneof(
+            fc.double({ min: 0, noNaN: true }),
+            fc.constantFrom(0, -1, Infinity, NaN, Number.MAX_VALUE)
+        );
+
+        fc.assert(
+            fc.property(
+                fc.array(weight, { maxLength: 8 }),
+                seed,
+                (weights, s) => {
+                    // the items are the indexes, to know which weight it was picked with
+                    const items = weights.map((_, index) => index);
+
+                    for (const picked of [
+                        weightedPick(items, weights),
+                        seededRandom(s).weightedPick(items, weights),
+                    ]) {
+                        if (weights.some((value) => value > 0)) {
+                            expect(weights[picked!]).toBeGreaterThan(0);
+                        } else {
+                            expect(picked).toBeUndefined();
+                        }
+                    }
+                }
+            )
+        );
+    });
+
+    test("'pickN' picks 'n' different items (or all of them), and 'pickOne' one of them.", () => {
+        fc.assert(
+            fc.property(
+                fc.array(fc.integer(), { maxLength: 10 }),
+                fc.integer({ min: -1, max: 12 }),
+                (values, n) => {
+                    // the indexes, so they're all different
+                    const items = values.map((_, index) => index);
+                    const picked = pickN(items, n);
+
+                    expect(picked.length).toBe(
+                        Math.max(0, Math.min(n, items.length))
+                    );
+                    expect(new Set(picked).size).toBe(picked.length);
+                    picked.forEach((item) => expect(items).toContain(item));
+
+                    const one = pickOne(items);
+                    if (items.length === 0) {
+                        expect(one).toBeUndefined();
+                    } else {
+                        expect(items).toContain(one);
+                    }
+                }
+            )
+        );
     });
 });

@@ -1,4 +1,5 @@
 import { describe, test, expect } from "vitest";
+import fc from "fast-check";
 import {
     slugify,
     truncate,
@@ -181,5 +182,144 @@ describe("template", () => {
         // keys like 'constructor'/'toString' must be treated as missing, not
         // pulled from Object.prototype.
         expect(template("[{{constructor}}|{{toString}}]", {})).toBe("[|]");
+    });
+});
+
+describe("properties", () => {
+    // any text: graphemes (like emojis with two UTF-16 code units, or combined characters), and any code point
+    const text = fc.oneof(
+        fc.string({ unit: "grapheme", maxLength: 30 }),
+        fc.string({ unit: "binary", maxLength: 30 })
+    );
+    // half of a surrogate pair (an invalid character), which it can't leave in the result
+    const LONE_SURROGATE =
+        /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+    test("'truncate' keeps the start of the text within the length (one less at most), without cutting a character in half.", () => {
+        fc.assert(
+            fc.property(
+                text,
+                fc.integer({ min: -2, max: 40 }),
+                fc.oneof(fc.constantFrom("...", "…", ""), text),
+                (str, length, ellipsis) => {
+                    fc.pre(!LONE_SURROGATE.test(str + ellipsis));
+                    const result = truncate(str, length, ellipsis);
+
+                    if (str.length <= length) {
+                        expect(result).toBe(str);
+                        return;
+                    }
+
+                    const budget = Math.max(length, 0);
+                    expect(result.length).toBeLessThanOrEqual(budget);
+                    expect(result.length).toBeGreaterThanOrEqual(budget - 1);
+                    expect(result).not.toMatch(LONE_SURROGATE);
+
+                    if (length > ellipsis.length) {
+                        expect(result.endsWith(ellipsis)).toBe(true);
+                        expect(
+                            str.startsWith(
+                                result.slice(0, result.length - ellipsis.length)
+                            )
+                        ).toBe(true);
+                    }
+                }
+            )
+        );
+    });
+
+    test("'slugify' gives words of lowercase letters and digits joined by single hyphens, which it leaves as they are.", () => {
+        fc.assert(
+            fc.property(text, (str) => {
+                const slug = slugify(str);
+
+                expect(slug).toMatch(/^([a-z0-9]+(-[a-z0-9]+)*)?$/);
+                expect(slugify(slug)).toBe(slug);
+            })
+        );
+
+        // the words in a text, between other (ascii) characters
+        fc.assert(
+            fc.property(
+                fc.array(fc.stringMatching(/^[a-z0-9]{1,8}$/), {
+                    minLength: 1,
+                    maxLength: 5,
+                }),
+                fc.stringMatching(/^[ -/:-@[-`{-~]{1,3}$/),
+                (words, separator) => {
+                    expect(slugify(words.join(separator))).toBe(
+                        words.join("-")
+                    );
+                }
+            )
+        );
+    });
+
+    test("'capitalize' only changes the first character (never cutting one in half), and capitalizing again changes nothing.", () => {
+        fc.assert(
+            fc.property(text, (str) => {
+                fc.pre(!LONE_SURROGATE.test(str));
+                const result = capitalize(str);
+                const firstLength =
+                    str.length > 0
+                        ? String.fromCodePoint(str.codePointAt(0)!).length
+                        : 0;
+
+                expect(result.endsWith(str.slice(firstLength))).toBe(true);
+                expect(result).not.toMatch(LONE_SURROGATE);
+                expect(capitalize(result)).toBe(result);
+            })
+        );
+    });
+
+    test("'escapeRegExp' gives a pattern that matches exactly the text.", () => {
+        fc.assert(
+            fc.property(text, (str) => {
+                fc.pre(!LONE_SURROGATE.test(str));
+                const pattern = `^${escapeRegExp(str)}$`;
+
+                for (const flags of ["", "u", "v"]) {
+                    expect(new RegExp(pattern, flags).test(str)).toBe(true);
+                }
+            })
+        );
+    });
+
+    test("'escapeHtml' gives html that is read back as the same text, in an element and in an attribute.", () => {
+        fc.assert(
+            fc.property(text, (str) => {
+                // the html parser changes these whatever the escaping (a line break to '\n', and drops the NUL character)
+                fc.pre(!/[\r\0]/.test(str) && !LONE_SURROGATE.test(str));
+                const escaped = escapeHtml(str);
+                const parsed = new DOMParser().parseFromString(
+                    `<p title="${escaped}">${escaped}</p>`,
+                    "text/html"
+                );
+                const element = parsed.querySelector("p")!;
+
+                expect(escaped).not.toMatch(/[<>"']/);
+                expect(element.textContent).toBe(str);
+                expect(element.getAttribute("title")).toBe(str);
+            })
+        );
+    });
+
+    test("'template' replaces a placeholder with its value, and leaves a text without placeholders as it is.", () => {
+        fc.assert(
+            fc.property(
+                text,
+                fc.stringMatching(/^[\w$]{1,10}$/),
+                fc.oneof(fc.string(), fc.integer(), fc.boolean()),
+                (str, name, value) => {
+                    fc.pre(!str.includes("{{"));
+                    const vars = { [name]: value };
+
+                    expect(template(str, vars)).toBe(str);
+                    expect(template(`${str}{{${name}}}${str}`, vars)).toBe(
+                        `${str}${String(value)}${str}`
+                    );
+                }
+            )
+        );
     });
 });

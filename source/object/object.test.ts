@@ -1,4 +1,7 @@
+// @vitest-environment node
+// (jsdom's 'structuredClone' isn't the native one: its typed arrays are from another realm, so they're never equal to the ones from the test)
 import { describe, test, expect, expectTypeOf } from "vitest";
+import fc from "fast-check";
 import { deepClone } from "./object.js";
 
 describe("deepClone", () => {
@@ -49,6 +52,32 @@ describe("deepClone", () => {
     test("Throws for what can't be cloned (instead of leaving it out).", () => {
         expect(() => deepClone({ callback: () => {} })).toThrow(
             expect.objectContaining({ name: "DataCloneError" })
+        );
+    });
+});
+
+describe("properties", () => {
+    test("'deepClone' gives an equal copy (that doesn't share its objects) of the values that can be cloned.", () => {
+        fc.assert(
+            fc.property(
+                fc.anything({
+                    withBigInt: true,
+                    withDate: true,
+                    withMap: true,
+                    withSet: true,
+                    withTypedArray: true,
+                    withSparseArray: true,
+                    withBoxedValues: true,
+                }),
+                (value) => {
+                    const copy = deepClone(value);
+
+                    expect(copy).toEqual(value);
+                    if (typeof value === "object" && value !== null) {
+                        expect(copy).not.toBe(value);
+                    }
+                }
+            )
         );
     });
 });

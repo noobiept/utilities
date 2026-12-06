@@ -1,4 +1,5 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
+import fc from "fast-check";
 import {
     range,
     getRandomFloat,
@@ -338,5 +339,170 @@ describe("mapRange", () => {
 
     test("Is the start of the other range when the first one is empty.", () => {
         expect(mapRange(3, 2, 2, 10, 20)).toBe(10);
+    });
+});
+
+describe("properties", () => {
+    // any finite number, from the tiny to the huge ones
+    const finite = fc.double({ noNaN: true, noDefaultInfinity: true });
+    const coordinate = fc.double({ min: -1e6, max: 1e6, noNaN: true });
+
+    test("'round' is at most half of the last decimal place away (from the number as it's written), and rounding again changes nothing.", () => {
+        fc.assert(
+            fc.property(
+                finite,
+                fc.integer({ min: 0, max: 15 }),
+                (value, dec) => {
+                    const rounded = round(value, dec);
+
+                    // the number as it's written can be a bit off the stored one (like '1.005', which is stored as '1.00499999999999989...')
+                    expect(Math.abs(rounded - value)).toBeLessThanOrEqual(
+                        0.5 * 10 ** -dec + Math.abs(value) * Number.EPSILON
+                    );
+                    expect(round(rounded, dec) === rounded).toBe(true);
+                }
+            )
+        );
+    });
+
+    test("'round' leaves at most 'dec' decimal places.", () => {
+        fc.assert(
+            fc.property(
+                fc.double({ min: -1e20, max: 1e20, noNaN: true }),
+                fc.integer({ min: 0, max: 15 }),
+                (value, dec) => {
+                    const rounded = round(value, dec);
+
+                    expect(Number(rounded.toFixed(dec)) === rounded).toBe(true);
+                }
+            )
+        );
+    });
+
+    test("'numberOfDigits' counts the digits of the number as it's written in full.", () => {
+        // between 1e-6 and 1e21, 'toString()' writes the number in full (without an exponent)
+        fc.assert(
+            fc.property(
+                fc.oneof(
+                    fc.integer(),
+                    fc.double({ min: 1e-6, max: 1e21, maxExcluded: true }),
+                    fc.double({ min: -1e21, max: -1e-6, minExcluded: true })
+                ),
+                (value) => {
+                    expect(numberOfDigits(value)).toBe(
+                        String(Math.abs(value)).replace(".", "").length
+                    );
+                }
+            )
+        );
+
+        // from 1e21 on they're all integers, with the digits of the 'BigInt'
+        fc.assert(
+            fc.property(
+                fc.double({ min: 1e21, noNaN: true, noDefaultInfinity: true }),
+                (value) => {
+                    expect(numberOfDigits(value)).toBe(
+                        BigInt(value).toString().length
+                    );
+                    expect(numberOfDigits(-value)).toBe(numberOfDigits(value));
+                }
+            )
+        );
+    });
+
+    test("'getRandomInt' gives an integer between the limits (rounded inwards).", () => {
+        const limit = fc.double({ min: -1e9, max: 1e9, noNaN: true });
+
+        fc.assert(
+            fc.property(limit, limit, (a, b) => {
+                const [min, max] = a <= b ? [a, b] : [b, a];
+                const lowest = Math.ceil(min);
+                const highest = Math.floor(max);
+                const value = getRandomInt(min, max);
+
+                expect(Number.isInteger(value)).toBe(true);
+
+                if (lowest <= highest) {
+                    expect(value).toBeGreaterThanOrEqual(lowest);
+                    expect(value).toBeLessThanOrEqual(highest);
+                } else {
+                    // no integer between them, like 0.2 and 0.8
+                    expect(value === highest).toBe(true);
+                }
+            })
+        );
+    });
+
+    test("'clamp' gives a value between 'min' and 'max' (the value itself when it's between them already).", () => {
+        fc.assert(
+            fc.property(finite, finite, finite, (value, a, b) => {
+                const [min, max] = a <= b ? [a, b] : [b, a];
+                const clamped = clamp(value, min, max);
+
+                expect(clamped).toBeGreaterThanOrEqual(min);
+                expect(clamped).toBeLessThanOrEqual(max);
+
+                if (value >= min && value <= max) {
+                    expect(clamped === value).toBe(true);
+                }
+            })
+        );
+    });
+
+    test("'lerp' is exactly 'start' at 0 and 'end' at 1, and 'inverseLerp' takes it back.", () => {
+        fc.assert(
+            fc.property(finite, finite, (start, end) => {
+                expect(lerp(start, end, 0) === start).toBe(true);
+                expect(lerp(start, end, 1) === end).toBe(true);
+            })
+        );
+
+        fc.assert(
+            fc.property(
+                coordinate,
+                coordinate,
+                fc.double({ min: 0, max: 1, noNaN: true }),
+                (start, end, t) => {
+                    fc.pre(Math.abs(end - start) >= 1);
+
+                    expect(
+                        inverseLerp(start, end, lerp(start, end, t))
+                    ).toBeCloseTo(t, 6);
+                }
+            )
+        );
+    });
+
+    test("'mapRange' maps the ends of the first range to the ends of the second one exactly.", () => {
+        fc.assert(
+            fc.property(
+                coordinate,
+                coordinate,
+                finite,
+                finite,
+                (fromStart, fromEnd, toStart, toEnd) => {
+                    fc.pre(fromStart !== fromEnd);
+
+                    expect(
+                        mapRange(
+                            fromStart,
+                            fromStart,
+                            fromEnd,
+                            toStart,
+                            toEnd
+                        ) === toStart
+                    ).toBe(true);
+                    expect(
+                        mapRange(
+                            fromEnd,
+                            fromStart,
+                            fromEnd,
+                            toStart,
+                            toEnd
+                        ) === toEnd
+                    ).toBe(true);
+                }
+            )
+        );
     });
 });

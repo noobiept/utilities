@@ -1,4 +1,5 @@
 import { describe, test, expect } from "vitest";
+import fc from "fast-check";
 import { timeToString } from "./time_to_string.js";
 
 const SECOND = 1000;
@@ -417,5 +418,66 @@ describe("timeToString", () => {
                 );
             }
         }
+    });
+});
+
+describe("properties", () => {
+    const formats = fc.constantFrom(
+        "daytime",
+        "partial_daytime",
+        "string",
+        "short_string"
+    ) as fc.Arbitrary<
+        "daytime" | "partial_daytime" | "string" | "short_string"
+    >;
+
+    test("The 'daytime' format is read back as the same time.", () => {
+        fc.assert(
+            fc.property(
+                fc.integer({ min: 0, max: 1000 * 24 * 3600 }),
+                (seconds) => {
+                    const time = seconds * SECOND;
+                    const match = /^(?:(\d+) )?(\d{2}):(\d{2}):(\d{2})$/.exec(
+                        timeToString({ time, format: "daytime" })
+                    );
+
+                    expect(match).not.toBeNull();
+                    const [, days = "0", hours, minutes, secondsText] = match!;
+                    expect(
+                        Number(days) * DAY +
+                            Number(hours) * HOUR +
+                            Number(minutes) * MINUTE +
+                            Number(secondsText) * SECOND
+                    ).toBe(time);
+                }
+            )
+        );
+    });
+
+    test("A negative time is the same text with a minus sign, and the 'string' formats show at most 'units' units.", () => {
+        fc.assert(
+            fc.property(
+                // in hundredths of a second, so it doesn't round to zero
+                fc.integer({ min: 1, max: 10 ** 9 }).map((value) => value * 10),
+                formats,
+                fc.integer({ min: 0, max: 4 }),
+                fc.constantFrom(undefined, "en", "pt", "de"),
+                (time, format, units, locale) => {
+                    const text = timeToString({ time, format, units, locale });
+
+                    expect(
+                        timeToString({ time: -time, format, units, locale })
+                    ).toBe(`-${text}`);
+
+                    if (format === "string" || format === "short_string") {
+                        const shown = text.match(/\d+([.,]\d+)?/g)!.length;
+
+                        expect(shown).toBeLessThanOrEqual(
+                            units >= 1 ? units : 4
+                        );
+                    }
+                }
+            )
+        );
     });
 });
