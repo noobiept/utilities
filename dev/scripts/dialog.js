@@ -1,4 +1,9 @@
-import { Dialog, DialogPosition, DialogButtons } from "../build/index.js";
+import {
+    Dialog,
+    DialogPosition,
+    DialogButtons,
+    announce,
+} from "../build/index.js";
 
 window.onload = function () {
     dialogModal();
@@ -10,6 +15,7 @@ window.onload = function () {
     dialogOverlayClose();
     dialogWithCustomButtons();
     dialogConfirm();
+    announceMessage();
 };
 
 function dialogModal() {
@@ -158,5 +164,15 @@ function dialogConfirm() {
             okText: "Continue",
         });
         answer.textContent = confirmed ? "Continue" : "Cancel";
+    };
+}
+
+function announceMessage() {
+    const button = document.getElementById("Announce");
+    let count = 0;
+
+    button.onclick = () => {
+        count++;
+        announce(`Message number ${count}.`);
     };
 }

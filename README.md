@@ -25,6 +25,7 @@ It's compiled to ES2022, and works in the browsers from 2022 on (Chrome/Edge 98,
 | **Collision detection** | `boxBoxCollision` · `circleCircleCollision` · `circlePointCollision` · `pointBoxCollision` · `circleBoxCollision`                                 |
 | **Object**              | `deepClone`                                                                                                                                       |
 | **Time**                | `timeToString` · `Timer` · `Timeout`                                                                                                              |
+| **Accessibility**       | `announce`                                                                                                                                        |
 | **Dialog**              | `Dialog`                                                                                                                                          |
 | **Preload**             | `Preload`                                                                                                                                         |
 | **Storage**             | `saveObject` · `getObject`                                                                                                                        |
@@ -188,6 +189,14 @@ dialog.open();
 if (await Dialog.confirm({ title: "Restart", body: "Start a new game?" })) {
     restart();
 }
+```
+
+```ts
+import { announce } from "@drk4/utilities";
+
+// read out by the screen readers, without showing it (for a change that isn't where the focus is)
+announce("Game saved");
+announce("Couldn't connect to the server", { politeness: "assertive" });
 ```
 
 ```ts

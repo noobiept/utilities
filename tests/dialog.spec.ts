@@ -1,15 +1,15 @@
 import { test, expect, type Page } from "@playwright/test";
 
 /**
- * Run `callback` on the page with the dev build's `Dialog` class (the same module the dev page uses).
+ * Run `callback` on the page with the dev build's `Dialog` class and `announce` function (the same module the dev page uses).
  */
 async function withDialog(page: Page, callback: string) {
     await page.evaluate(async (callback) => {
         // in a variable, since it's not a module the editor can resolve
         const devBuild = "/build/index.js";
-        const { Dialog } = await import(devBuild);
+        const { Dialog, announce } = await import(devBuild);
 
-        new Function("Dialog", callback)(Dialog);
+        new Function("Dialog", "announce", callback)(Dialog, announce);
     }, callback);
 }
 
@@ -258,5 +258,23 @@ test.describe("Dialog", () => {
         await page.keyboard.press("Escape");
         expect(await escaped).toBe(false);
         await expect(page.locator(".dialog")).toHaveCount(0);
+    });
+
+    test("Should announce a message in the modal dialog that is open, since the rest of the page is inert.", async ({
+        page,
+    }) => {
+        await withDialog(
+            page,
+            `new Dialog({ title: "Saving", body: "" }).open();
+            announce("Saved");`
+        );
+        const dialog = page.getByRole("dialog", { name: "Saving" });
+        await expect(dialog.getByRole("log")).toHaveText("Saved");
+
+        // in the page once the dialog is closed
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await page.locator("#Announce").click();
+        await expect(page.getByRole("log")).toHaveText("Message number 1.");
     });
 });
