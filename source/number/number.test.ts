@@ -220,6 +220,13 @@ describe("round", () => {
         expect(round(1.5, 400)).toBe(1.5);
         expect(round(Infinity, 2)).toBe(Infinity);
         expect(round(NaN, 2)).toBeNaN();
+        expect(round(1.25, NaN)).toBe(1.25);
+    });
+
+    test("Leaves a number without more decimals than 'dec' as it is (regression: a very large one changed in its last digit, and again when it was rounded again).", () => {
+        expect(round(1.0387054418093183e35, 12)).toBe(1.0387054418093183e35);
+        expect(round(-6.378617691229421e246, 1)).toBe(-6.378617691229421e246);
+        expect(round(1234.5678901234567, 15)).toBe(1234.5678901234567);
     });
 
     test("The decimal case is a whole number.", () => {

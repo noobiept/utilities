@@ -47,6 +47,7 @@
 
 ## Fixed
 
+- `round` leaves a number that has no more decimals than `dec` as it is: an integer like `1.0387054418093183e+35` changed in its last digit (and again when it was rounded again), and `round(1234.5678901234567, 15)` was `1234.567890123457`.
 - `weightedPick` (and the `seededRandom` one) no longer returns `undefined` when the rounding of the weights leaves a bit of the roll, with `Infinity` weights, or with weights that add up past the largest number. The `seededRandom` results for a seed are unchanged.
 - `Preload` dispatches the `complete` event for an empty manifest (it never came).
 - `Preload.load()`/`loadManifest()` fail for an invalid url or file type without counting any of the files (the `complete` event never came, and the rest of the manifest wasn't loaded).

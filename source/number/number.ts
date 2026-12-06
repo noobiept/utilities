@@ -85,15 +85,30 @@ export function numberOfDigits(theNumber: number) {
 export function round(num: number, dec: number) {
     dec = dec < 0 ? 0 : Math.floor(dec);
 
+    // nothing to round: an integer (which every very large number is), or a number with fewer decimals (shifting the point back and forth could still change its last digit, regression: '1.0387054418093183e+35' changed, and rounding it again changed it again)
+    if (decimalPlaces(num) <= dec) {
+        return num;
+    }
+
     // moves the point in the number's string instead of multiplying by a power of 10, which isn't exact (regression: '1.005 * 100' is '100.49999999999999', so it rounded down to '1')
     const shifted = shiftPoint(num, dec);
 
-    // 'Infinity'/'NaN', or so many decimal cases that the number has nothing to round
+    // a 'NaN' decimal case
     if (!isFinite(shifted)) {
         return num;
     }
 
     return shiftPoint(Math.round(shifted), -dec);
+}
+
+/**
+ * How many decimal places the number has as it's written in full (`1.5e-7` has 8, and `1e21` none).
+ */
+function decimalPlaces(value: number) {
+    const [mantissa, exponent = "0"] = value.toString().split("e");
+    const decimals = mantissa.split(".")[1] ?? "";
+
+    return Math.max(decimals.length - Number(exponent), 0);
 }
 
 /**
