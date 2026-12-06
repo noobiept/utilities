@@ -327,4 +327,95 @@ describe("timeToString", () => {
             timeToString({ time: 1000, format: "unknown" as "string" })
         ).toThrow(RangeError);
     });
+
+    test("Writes the 'string' and 'short_string' formats in the language of 'locale'.", () => {
+        const time = DAY + 2 * HOUR + MINUTE + 5 * SECOND;
+
+        expect(timeToString({ time, locale: "en" })).toBe(
+            "1 day, 2 hours, 1 minute, 5 seconds"
+        );
+        expect(timeToString({ time, locale: "pt" })).toBe(
+            "1 dia, 2 horas, 1 minuto e 5 segundos"
+        );
+        // the first one of the list that is supported
+        expect(timeToString({ time, locale: ["xx", "pt"] })).toBe(
+            "1 dia, 2 horas, 1 minuto e 5 segundos"
+        );
+
+        // the plural forms of the language (Polish has a different one for 2 to 4, and 5 or more), which 'internationalization' can't do
+        expect(timeToString({ time: 2 * MINUTE, locale: "pl" })).toBe(
+            "2 minuty"
+        );
+        expect(timeToString({ time: 5 * MINUTE, locale: "pl" })).toBe(
+            "5 minut"
+        );
+
+        // the number format of the language, and its plural rules for 0 and fractions (singular in Brazilian Portuguese, plural in European Portuguese)
+        expect(timeToString({ time: 1500, locale: "pt" })).toBe("1,5 segundo");
+        expect(timeToString({ time: 1500, locale: "pt-PT" })).toBe(
+            "1,5 segundos"
+        );
+        expect(timeToString({ time: 0, locale: "pt" })).toBe("0 segundo");
+        expect(timeToString({ time: 0, locale: "pt-PT" })).toBe("0 segundos");
+        expect(timeToString({ time: -90 * SECOND, locale: "pt" })).toBe(
+            "-1 minuto e 30 segundos"
+        );
+        expect(timeToString({ time, units: 2, locale: "pt" })).toBe(
+            "1 dia e 2 horas"
+        );
+
+        // the 'daytime' formats don't have words to translate
+        expect(timeToString({ time, format: "daytime", locale: "pt" })).toBe(
+            timeToString({ time, format: "daytime" })
+        );
+    });
+
+    test("With a 'locale', it's the same text as 'Intl.DurationFormat'.", () => {
+        type DurationFormat = new (
+            locale: string,
+            options: { style: string }
+        ) => { format(duration: object): string };
+        const DurationFormat = (
+            Intl as unknown as { DurationFormat?: DurationFormat }
+        ).DurationFormat;
+
+        // it's in Node.js 23 or newer
+        expect(DurationFormat).toBeDefined();
+
+        const times = [
+            { days: 3, hours: 0, minutes: 12, seconds: 0 },
+            { days: 0, hours: 1, minutes: 1, seconds: 1 },
+            { days: 0, hours: 0, minutes: 0, seconds: 42 },
+            { days: 1, hours: 23, minutes: 59, seconds: 59 },
+        ];
+
+        for (const locale of ["en", "pt", "de", "pl", "ja", "ar", "fr"]) {
+            for (const { days, hours, minutes, seconds } of times) {
+                const time =
+                    days * DAY +
+                    hours * HOUR +
+                    minutes * MINUTE +
+                    seconds * SECOND;
+                // without the zero units (which it shows as '0 hours')
+                const duration = Object.fromEntries(
+                    Object.entries({ days, hours, minutes, seconds }).filter(
+                        ([, value]) => value > 0
+                    )
+                );
+
+                expect(timeToString({ time, locale })).toBe(
+                    new DurationFormat!(locale, { style: "long" }).format(
+                        duration
+                    )
+                );
+                expect(
+                    timeToString({ time, locale, format: "short_string" })
+                ).toBe(
+                    new DurationFormat!(locale, { style: "narrow" }).format(
+                        duration
+                    )
+                );
+            }
+        }
+    });
 });

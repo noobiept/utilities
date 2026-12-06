@@ -518,6 +518,10 @@ describe("Timer", () => {
 
         timer.setUpdateFormat((timer) => `${timer.getTimeSeconds()}s`);
         expect(element.textContent).toBe("61s");
+
+        // in another language
+        timer.setUpdateFormat({ locale: "pt" });
+        expect(element.textContent).toBe("1 minuto e 1 segundo");
     });
 
     test("custom format function.", () => {

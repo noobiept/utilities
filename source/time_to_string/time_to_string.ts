@@ -24,7 +24,13 @@ export interface TimeToStringArgs {
     time: number;
     units?: number;
     format?: "daytime" | "partial_daytime" | "string" | "short_string";
+    /** The names of the units, for the `string` and `short_string` formats (in English by default). Not used with a `locale`. */
     internationalization?: InternationalizationConfig;
+    /**
+     * Writes the `string` and `short_string` formats in this language (like `"pt"`, `"de-CH"`, or a list of them in order of preference), with the plural forms and the number format of the language: `"1 hora e 30,5 segundos"`, or `"1 h 30,5 s"`.
+     * It's the same text as `Intl.DurationFormat` (with the `long` and `narrow` styles), but works in older browsers as well.
+     */
+    locale?: Intl.LocalesArgument;
 }
 
 const defaultInternationalization: InternationalizationConfig = {
@@ -66,7 +72,7 @@ const defaultInternationalization: InternationalizationConfig = {
  *
  * The number of `units` can limit the number of units shown in the string/short_string formats (days/hours, or hours/minutes or minutes/seconds, and not days/hours/minutes for example (for a `units` with value 2)).
  *
- * The display string can be internationalized with the `internationalization` argument (when using the `string` or `short_string`).
+ * The `string` and `short_string` formats can be written in another language with `locale` (like `"pt"`), which uses the browser's translations (`Intl`), or with your own names of the units (`internationalization`).
  *
  * A negative time is shown with a minus sign (for example `-00:01:30`, or `-1 minute 30 seconds`).
  *
@@ -77,7 +83,7 @@ const defaultInternationalization: InternationalizationConfig = {
  *     format: string
  */
 export function timeToString(args: TimeToStringArgs) {
-    const { time } = args;
+    const { time, locale } = args;
     let { units, format, internationalization } = args;
 
     // setup the default values if not provided
@@ -151,7 +157,10 @@ export function timeToString(args: TimeToStringArgs) {
     switch (format) {
         case "short_string":
             return (
-                sign + formatShortString(separated, units, internationalization)
+                sign +
+                (locale === undefined
+                    ? formatShortString(separated, units, internationalization)
+                    : formatLocale(separated, units, locale, "narrow"))
             );
 
         case "daytime":
@@ -161,7 +170,12 @@ export function timeToString(args: TimeToStringArgs) {
             return sign + formatPartialDaytime(separated);
 
         case "string":
-            return sign + formatString(separated, units, internationalization);
+            return (
+                sign +
+                (locale === undefined
+                    ? formatString(separated, units, internationalization)
+                    : formatLocale(separated, units, locale, "long"))
+            );
 
         // only from JavaScript, or a cast (regression: it returned 'undefined')
         default:
@@ -240,93 +254,80 @@ function formatPartialDaytime(time: SeparatedTime): string {
     return date;
 }
 
+type Unit = "day" | "hour" | "minute" | "second";
+
+/**
+ * The units that the `string` formats show: the ones that aren't zero (from the largest), up to `units` of them (all of them when it's negative).
+ */
+function shownUnits(time: SeparatedTime, units: number) {
+    const all: { unit: Unit; value: number }[] = [
+        { unit: "day", value: time.days },
+        { unit: "hour", value: time.hours },
+        { unit: "minute", value: time.minutes },
+        { unit: "second", value: time.seconds },
+    ];
+    const nonZero = all.filter((item) => item.value > 0);
+
+    return units < 0 ? nonZero : nonZero.slice(0, units);
+}
+
 function formatString(
     time: SeparatedTime,
     units: number,
-    { day, hour, minute, second }: InternationalizationConfig
+    names: InternationalizationConfig
 ): string {
-    const names = [
-        {
-            single: " " + day.single,
-            plural: " " + day.plural,
-            time: time.days,
-        },
-        {
-            single: " " + hour.single,
-            plural: " " + hour.plural,
-            time: time.hours,
-        },
-        {
-            single: " " + minute.single,
-            plural: " " + minute.plural,
-            time: time.minutes,
-        },
-        {
-            single: " " + second.single,
-            plural: " " + second.plural,
-            time: time.seconds,
-        },
-    ];
+    const shown = shownUnits(time, units);
 
-    let result = "";
-
-    for (let a = 0; a < names.length; a++) {
-        const item = names[a];
-
-        if (item.time > 0) {
-            if (result !== "") {
-                result += " ";
-            }
-
-            result +=
-                item.time === 1
-                    ? item.time + item.single
-                    : item.time + item.plural;
-            units--;
-
-            // reached the limit of the units that we want to display
-            if (units === 0) {
-                break;
-            }
-        }
+    if (shown.length === 0) {
+        return `0 ${names.second.plural}`;
     }
 
-    return result !== "" ? result : `0 ${second.plural}`;
+    return shown
+        .map(
+            ({ unit, value }) =>
+                `${value} ${value === 1 ? names[unit].single : names[unit].plural}`
+        )
+        .join(" ");
 }
 
 function formatShortString(
     time: SeparatedTime,
     units: number,
-    { day, hour, minute, second }: InternationalizationConfig
+    names: InternationalizationConfig
 ): string {
-    const secondChar = second.single.charAt(0);
-    const names = [
-        { name: day.single.charAt(0), time: time.days },
-        { name: hour.single.charAt(0), time: time.hours },
-        { name: minute.single.charAt(0), time: time.minutes },
-        { name: secondChar, time: time.seconds },
-    ];
+    const shown = shownUnits(time, units);
 
-    let result = "";
-
-    for (let a = 0; a < names.length; a++) {
-        const item = names[a];
-
-        if (item.time > 0) {
-            if (result !== "") {
-                result += ` ${item.time}${item.name}`;
-            } else {
-                result += `${item.time}${item.name}`;
-            }
-
-            units--;
-
-            // reached the limit of the units that we want to display
-            if (units === 0) {
-                break;
-            }
-        }
+    if (shown.length === 0) {
+        return `0${names.second.single.charAt(0)}`;
     }
 
-    return result !== "" ? result : `0${secondChar}`;
+    return shown
+        .map(({ unit, value }) => `${value}${names[unit].single.charAt(0)}`)
+        .join(" ");
+}
+
+/**
+ * The `string`/`short_string` formats in the language of `locale`, with `Intl` (each unit with the plural form and the number format of the language, and the list of them joined like in the language).
+ * It's what `Intl.DurationFormat` does, which is too recent for some of the browsers that the library supports.
+ */
+function formatLocale(
+    time: SeparatedTime,
+    units: number,
+    locale: Intl.LocalesArgument,
+    display: "long" | "narrow"
+): string {
+    const shown = shownUnits(time, units);
+    const parts = (
+        shown.length > 0 ? shown : [{ unit: "second" as Unit, value: 0 }]
+    ).map(({ unit, value }) =>
+        new Intl.NumberFormat(locale, {
+            style: "unit",
+            unit,
+            unitDisplay: display,
+        }).format(value)
+    );
+
+    return new Intl.ListFormat(locale, { style: display, type: "unit" }).format(
+        parts
+    );
 }

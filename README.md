@@ -136,6 +136,10 @@ const hour = 60 * minute;
 const time = 2 * hour + 30 * minute;
 const text = timeToString({ time }); // "2 hours 30 minutes"
 const daytime = timeToString({ time, format: "daytime" }); // "02:30:00"
+
+// in another language (with its plural forms and number format)
+timeToString({ time, locale: "pt" }); // "2 horas e 30 minutos"
+timeToString({ time, locale: "de", format: "short_string" }); // "2h, 30 Min."
 ```
 
 ```ts
