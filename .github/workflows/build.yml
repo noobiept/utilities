@@ -21,6 +21,8 @@ jobs:
                 node-version: "26.x"
                 cache: 'pnpm'
 
+            # the same npm as the release workflow, which the package check runs with ('npm pack')
+            - run: npm install --global npm@12
             - run: pnpm install
             - run: pnpm run e2e:install
             - run: pnpm run build
