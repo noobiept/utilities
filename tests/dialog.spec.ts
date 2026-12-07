@@ -119,6 +119,80 @@ test.describe("Dialog", () => {
         await expect(page.locator("#ModalDialogCount")).toHaveText("1");
     });
 
+    test("Should stay open when opened from a 'keydown' of the 'escape' key, like a pause menu (regression: the browser took it as a request to close it).", async ({
+        page,
+    }) => {
+        await withDialog(
+            page,
+            `document.addEventListener("keydown", (event) => {
+                if (event.key === "Escape" && !document.querySelector(".dialog")) {
+                    new Dialog({ title: "Paused", body: "" }).open();
+                }
+            });`
+        );
+        const dialog = page.getByRole("dialog", { name: "Paused" });
+
+        // held down as well
+        await page.keyboard.down("Escape");
+        await page.keyboard.down("Escape");
+        await page.keyboard.up("Escape");
+        await expect(dialog).toBeVisible();
+
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+    });
+
+    test("Should let the letter that opened it go to a field in it, like in a dialog that is opened by typing in it.", async ({
+        page,
+    }) => {
+        await withDialog(
+            page,
+            `document.addEventListener("keydown", (event) => {
+                if (event.key === "k" && !document.querySelector(".dialog")) {
+                    const field = document.createElement("input");
+                    field.id = "Search";
+                    field.autofocus = true;
+                    new Dialog({ title: "Search", body: field }).open();
+                }
+            });`
+        );
+
+        await page.keyboard.type("key");
+        await expect(page.locator("#Search")).toHaveValue("key");
+    });
+
+    test("Should not click the button that opened a confirm again, while the 'enter' key that answered it is held down (regression: the key was still down in the dialog below).", async ({
+        page,
+    }) => {
+        await withDialog(
+            page,
+            `window.confirms = 0;
+            const reset = document.createElement("button");
+            reset.id = "Reset";
+            reset.textContent = "Reset";
+            reset.addEventListener("click", () => {
+                window.confirms++;
+                Dialog.confirm({ title: "Reset", body: "Reset the game?" });
+            });
+            new Dialog({ title: "Settings", body: reset }).open();`
+        );
+
+        await page.locator("#Reset").focus();
+        await page.keyboard.press("Enter");
+        const confirm = page.getByRole("alertdialog", { name: "Reset" });
+        await expect(confirm).toBeVisible();
+
+        // answered (its 'cancel' button has the focus), and held down, so it repeats once the focus is back on 'Reset'
+        await page.keyboard.down("Enter");
+        await expect(confirm).toHaveCount(0);
+        await expect(page.locator("#Reset")).toBeFocused();
+        await page.keyboard.down("Enter");
+        await page.keyboard.up("Enter");
+
+        await expect(confirm).toHaveCount(0);
+        expect(await page.evaluate(() => (window as any).confirms)).toBe(1);
+    });
+
     test("Should keep the keyboard away from the page behind a modal dialog.", async ({
         page,
     }) => {
@@ -402,6 +476,25 @@ test.describe("Dialog", () => {
 
         await page.evaluate(() => (window as any).reopen());
         await expect(log).toHaveText("Saved");
+        await expect(log).not.toHaveAttribute("data-old");
+    });
+
+    test("Should announce in a new region of the page right after a modal dialog is closed (the old one was inert behind it).", async ({
+        page,
+    }) => {
+        await page.locator("#Announce").click();
+        const log = page.getByRole("log");
+        await expect(log).toHaveText("Message number 1.");
+        await log.evaluate((element) => element.setAttribute("data-old", ""));
+
+        await withDialog(
+            page,
+            `const dialog = new Dialog({ title: "Delete", body: "" });
+            dialog.open();
+            dialog.close();
+            announce("Deleted");`
+        );
+        await expect(log).toHaveText("Deleted");
         await expect(log).not.toHaveAttribute("data-old");
     });
 

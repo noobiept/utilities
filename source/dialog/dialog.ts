@@ -64,6 +64,9 @@ const OPENED_MODALS: Dialog[] = [];
 // to give each dialog's title/body a unique id (which the dialog points to, for its accessible name/description)
 let DIALOG_COUNT = 0;
 
+// the keys that act on a dialog: they click the control with the focus ('enter' and 'space'), or close it ('escape')
+const KEYS_THAT_ACT = new Set(["Enter", " ", "Escape"]);
+
 /**
  * A button of the dialog.
  */
@@ -112,6 +115,7 @@ function isOutside(element: Element, event: MouseEvent) {
  *
  * It's a `<dialog>` element. A modal dialog is opened with `showModal()`, so the browser takes care of what is behind it (it's inert, and the dialog's `::backdrop` covers it), moves the focus into the dialog (to its first control, or the dialog itself), gives the focus back once it's closed, and closes it on the 'escape' key.
  * A non-modal dialog is shown without taking the focus.
+ * The 'enter', 'space', or 'escape' key that opened it (from a `keydown` listener, or held down) doesn't act on it, so it doesn't close it right away (from a listener in a shadow root, call `preventDefault()` on the 'escape' key yourself).
  * For assistive technologies, it's named after its title (which is a heading, an `<h2>`) and described by its body.
  *
  * The buttons' texts are in English by default, they can be set once in the language of the page with `Dialog.texts`:
@@ -131,7 +135,12 @@ export class Dialog {
     private readonly onClose?: () => void;
     private previousFocus?: HTMLElement; // where to give the focus back to, once the modal dialog is closed
     private opened = false;
-    private readonly keysPressedInside = new Set<string>(); // the keys that were pressed in the dialog since it was opened (and are still down)
+    private readonly keysPressedInside = new Set<string>(); // the keys that act on it which were pressed in it since it was opened (and are still down)
+
+    // a key that is released anywhere (in a dialog opened on top of this one as well) is no longer down
+    private readonly onKeyUp = (event: KeyboardEvent) => {
+        this.keysPressedInside.delete(event.key);
+    };
 
     /**
      * The texts of the buttons, when a dialog doesn't have its own (`okText`/`cancelText`): in English by default, set them once in the language of the page.
@@ -229,6 +238,7 @@ export class Dialog {
 
     /**
      * A key that was pressed before the dialog opened (the 'enter' that opened it, from a 'keydown' listener, or held down) doesn't act on the dialog: the rest of that key press goes to the control that took the focus (its 'keypress' clicks a button, and so does each 'keydown' repeat while it's held down), which would close it right away (and answer a `confirm()`).
+     * Only the keys that act on a dialog, so a letter still goes to a field in it (like in a dialog that is opened by typing in it).
      */
     private ignoreKeysPressedBefore() {
         const options = { capture: true };
@@ -236,6 +246,10 @@ export class Dialog {
         this.container.addEventListener(
             "keydown",
             (event) => {
+                if (!KEYS_THAT_ACT.has(event.key)) {
+                    return;
+                }
+
                 if (!event.repeat) {
                     this.keysPressedInside.add(event.key);
                 } else if (!this.keysPressedInside.has(event.key)) {
@@ -247,16 +261,12 @@ export class Dialog {
         this.container.addEventListener(
             "keypress",
             (event) => {
-                if (!this.keysPressedInside.has(event.key)) {
+                if (
+                    KEYS_THAT_ACT.has(event.key) &&
+                    !this.keysPressedInside.has(event.key)
+                ) {
                     event.preventDefault();
                 }
-            },
-            options
-        );
-        this.container.addEventListener(
-            "keyup",
-            (event) => {
-                this.keysPressedInside.delete(event.key);
             },
             options
         );
@@ -383,6 +393,7 @@ export class Dialog {
         }
 
         this.opened = true;
+        document.addEventListener("keyup", this.onKeyUp, { capture: true });
 
         if (this.modal) {
             this.previousFocus =
@@ -390,6 +401,18 @@ export class Dialog {
                     ? focused
                     : undefined;
             OPENED_MODALS.push(this);
+
+            // the 'escape' key that opened it (from a 'keydown' listener) would close it right away: the browser takes that key press as a request to close the modal dialog on top, which is this one now
+            // ('window.event' is the event that is being dispatched, but not in a listener in a shadow root)
+            const event = window.event;
+
+            if (
+                event instanceof KeyboardEvent &&
+                event.type === "keydown" &&
+                event.key === "Escape"
+            ) {
+                event.preventDefault();
+            }
         }
     }
 
@@ -401,6 +424,7 @@ export class Dialog {
             return;
         }
         this.opened = false;
+        document.removeEventListener("keyup", this.onKeyUp, { capture: true });
 
         // the browser gives the focus back to where it was before the modal dialog was opened
         if (typeof this.container.close === "function") {

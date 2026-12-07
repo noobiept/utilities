@@ -271,15 +271,91 @@ describe("Dialog", () => {
         expect(prevented("keypress")).toBe(false);
         expect(prevented("keydown", { repeat: true })).toBe(false);
         expect(prevented("keypress")).toBe(false);
-        // another key is still from before
-        expect(prevented("keypress", { key: "a" })).toBe(true);
         expect(prevented("keyup")).toBe(false);
+
+        // the same for 'space' and 'escape' (held down, an 'escape' repeat would close it)
+        expect(prevented("keypress", { key: " " })).toBe(true);
+        expect(prevented("keydown", { key: "Escape", repeat: true })).toBe(
+            true
+        );
+
+        // but not a letter (regression: it didn't go to a field in the dialog, like in one that is opened by typing in it), or another key
+        expect(prevented("keypress", { key: "k" })).toBe(false);
+        expect(prevented("keydown", { key: "k", repeat: true })).toBe(false);
+        expect(prevented("keydown", { key: "Tab", repeat: true })).toBe(false);
 
         // a key that was still down when it closed is from before it was opened again
         prevented("keydown");
         dialog.close();
         dialog.open();
         expect(prevented("keypress")).toBe(true);
+    });
+
+    test("A key that is released somewhere else (in a dialog opened on top of it) is no longer down in it (regression: holding 'enter' after a confirm clicked the button that opened it again).", () => {
+        const dialog = new Dialog({ title: "", body: "" });
+        dialog.open();
+        const ok = dialog.buttons!.querySelector("button")!;
+        const key = (target: Element, type: "keydown" | "keyup") =>
+            target.dispatchEvent(
+                new KeyboardEvent(type, { key: "Enter", bubbles: true })
+            );
+
+        // pressed in it, and released in a confirm that it opened
+        key(ok, "keydown");
+        const confirm = new Dialog({ title: "", body: "" });
+        confirm.open();
+        key(confirm.container, "keyup");
+        confirm.close();
+
+        // so a repeat that comes back to it is from a key press in the confirm
+        const repeat = new KeyboardEvent("keydown", {
+            key: "Enter",
+            repeat: true,
+            bubbles: true,
+            cancelable: true,
+        });
+        ok.dispatchEvent(repeat);
+        expect(repeat.defaultPrevented).toBe(true);
+    });
+
+    describe("the 'escape' key that opened it (from a 'keydown' listener)", () => {
+        /**
+         * Dispatches a 'keydown' in the page, with a listener that opens the dialog.
+         */
+        function openFromKeyDown(dialog: Dialog, key: string) {
+            const button = focusedButton();
+            button.addEventListener("keydown", () => dialog.open());
+
+            const event = new KeyboardEvent("keydown", {
+                key,
+                bubbles: true,
+                cancelable: true,
+            });
+            button.dispatchEvent(event);
+
+            return event;
+        }
+
+        test("Doesn't close a modal dialog (the browser takes it as a request to close the dialog on top, which is that one now).", () => {
+            const dialog = new Dialog({ title: "", body: "" });
+            expect(openFromKeyDown(dialog, "Escape").defaultPrevented).toBe(
+                true
+            );
+            expect(dialog.isOpened()).toBe(true);
+        });
+
+        test("But another key's 'keydown' is left as it is (the rest of its key press is ignored instead), and so is a non-modal dialog's (which the key doesn't close).", () => {
+            const dialog = new Dialog({ title: "", body: "" });
+            expect(openFromKeyDown(dialog, "Enter").defaultPrevented).toBe(
+                false
+            );
+            dialog.close();
+
+            const nonModal = new Dialog({ title: "", body: "", modal: false });
+            expect(openFromKeyDown(nonModal, "Escape").defaultPrevented).toBe(
+                false
+            );
+        });
     });
 
     describe("'closeOnOverlay'", () => {

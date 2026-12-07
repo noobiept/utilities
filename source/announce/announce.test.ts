@@ -150,9 +150,9 @@ describe("announce", () => {
         ]);
     });
 
-    describe("a dialog that is closed", () => {
+    describe("a dialog that is opened or closed", () => {
         /**
-         * Closed the way the browser does it (the 'close' event comes later on), and taken out of the page like the library's 'Dialog' does (or not).
+         * Closed the way the browser does it (its 'open' attribute is removed), and taken out of the page like the library's 'Dialog' does (or not).
          */
         function close(dialog: HTMLDialogElement, takeOut: boolean) {
             dialog.removeAttribute("open");
@@ -160,7 +160,6 @@ describe("announce", () => {
             if (takeOut) {
                 dialog.remove();
             }
-            dialog.dispatchEvent(new Event("close"));
         }
 
         function reopen(dialog: HTMLDialogElement) {
@@ -177,24 +176,48 @@ describe("announce", () => {
                 const dialog = openDialog(true);
                 announce("Opened");
                 vi.advanceTimersByTime(100);
+                const [old] = regions(dialog);
 
+                // (right before, like with the browser's 'close' event that comes later on, and once without a message)
                 close(dialog, takeOut);
-                expect(regions(dialog)).toHaveLength(0);
-
-                // (and once without a message, so there's nothing to remove)
                 reopen(dialog);
                 close(dialog, takeOut);
-
                 reopen(dialog);
+
                 announce("Saved");
                 const [region] = regions(dialog);
+                expect(region).not.toBe(old);
+                expect(regions(dialog)).toHaveLength(1);
                 expect(messages(region)).toEqual([]);
 
                 vi.advanceTimersByTime(100);
                 expect(messages(region)).toEqual(["Saved"]);
-                expect(regions(dialog)).toHaveLength(1);
             }
         );
+
+        test("The page gets a new region as well once a modal dialog is closed, since it was inert behind it (regression: a message right after closing it was added right away).", () => {
+            announce("Before");
+            vi.advanceTimersByTime(100);
+            const [old] = regions();
+
+            const dialog = openDialog(true);
+            close(dialog, true);
+            announce("Deleted");
+
+            const [region] = regions();
+            expect(region).not.toBe(old);
+            expect(regions()).toHaveLength(1);
+            vi.advanceTimersByTime(100);
+            expect(messages(region)).toEqual(["Deleted"]);
+
+            // but not for a <details> element that is opened (it has an 'open' attribute as well)
+            const details = document.createElement("details");
+            document.body.appendChild(details);
+            details.setAttribute("open", "");
+            announce("Still");
+            expect(regions()).toEqual([region]);
+            expect(messages(region)).toEqual(["Deleted", "Still"]);
+        });
 
         test("A message that waits for its region goes to the page, if the dialog closes in the meantime.", () => {
             const dialog = openDialog(true);
@@ -209,15 +232,35 @@ describe("announce", () => {
             expect(messages(regions()[0])).toEqual(["Saved"]);
         });
 
-        test("Keeps its regions on a 'close' event from before it was opened again (the browser sends it later on).", () => {
+        test("The messages keep their order when one that waits goes somewhere else (regression: one announced before a dialog opened came after one announced in it).", () => {
+            announce("A");
             const dialog = openDialog(true);
-            announce("Opened");
+            announce("B");
             vi.advanceTimersByTime(100);
+            expect(messages(regions(dialog)[0])).toEqual(["A", "B"]);
 
-            dialog.dispatchEvent(new Event("close"));
-            announce("Again");
-            expect(messages(regions(dialog)[0])).toEqual(["Opened", "Again"]);
+            // and one that waits in a dialog that is closed (the next one comes after it)
+            const top = openDialog(true);
+            announce("C");
+            close(top, true);
+            announce("D");
+            expect(messages(regions(dialog)[0])).toEqual(["A", "B", "C", "D"]);
         });
+    });
+
+    test("A message that can't be added for longer than its 'duration' is dropped (regression: when the page kept taking its regions out, it was tried again and again).", () => {
+        announce("Level 2", { duration: 1000 });
+
+        for (let i = 0; i < 12; i++) {
+            regions().forEach((region) => region.remove());
+            vi.advanceTimersByTime(100);
+        }
+        // nothing left to try again
+        expect(vi.getTimerCount()).toBe(0);
+
+        announce("Level 3");
+        vi.advanceTimersByTime(100);
+        expect(regions().map(messages)).toEqual([["Level 3"]]);
     });
 
     test("In a browser without the ':modal' selector, it's added to the page.", () => {

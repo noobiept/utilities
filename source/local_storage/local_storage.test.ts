@@ -53,6 +53,12 @@ describe("Local Storage", () => {
         expect(getObject("key")).toBeNull();
         expect(getObject("key", 5)).toBe(5);
         expect(saveObject("key", 1)).toBe(false);
+
+        // or removing it
+        vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+            throw blocked;
+        });
+        expect(saveObject("key", undefined)).toBe(false);
     });
 
     test("When the storage is full, saving returns false (regression: it threw).", () => {
@@ -66,14 +72,14 @@ describe("Local Storage", () => {
         expect(saveObject("key", "a lot of data")).toBe(false);
     });
 
-    test("A value that has no json (like 'undefined', or a function) isn't saved, and returns false (regression: it saved the string \"undefined\" and returned true).", () => {
-        saveObject("key", { level: 1 });
-
+    test("A value that has no json (like 'undefined', or a function) removes the key, so getting it returns the fallback (regression: it saved the string \"undefined\").", () => {
         for (const value of [undefined, () => 1, Symbol("a")]) {
-            expect(saveObject("key", value)).toBe(false);
+            saveObject("key", { level: 1 });
+
+            expect(saveObject("key", value)).toBe(true);
+            expect(localStorage.getItem("key")).toBeNull();
+            expect(getObject("key", "fallback")).toBe("fallback");
         }
-        // what was saved before is still there
-        expect(localStorage.getItem("key")).toBe('{"level":1}');
     });
 
     test("A value that can't be converted to json still throws (it's not a storage problem).", () => {

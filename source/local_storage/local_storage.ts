@@ -17,19 +17,21 @@ export function getObject<T>(key: string, fallback: T | null = null) {
 /**
  * Saves in the `localStorage` a json string representation of the `value`.
  *
- * @return If it was saved (it isn't when the storage is full, or it can't be used, like when the browser blocks it, or when the value has no json to save, like `undefined` or a function).
+ * A value that has no json (like `undefined`, or a function) removes the key, so `getObject` returns the fallback.
+ *
+ * @return If it was saved (it isn't when the storage is full, or it can't be used, like when the browser blocks it).
  * @throws If the value can't be converted to json (like with a circular reference, or a `BigInt`).
  */
 export function saveObject(key: string, value: any) {
     const json: string | undefined = JSON.stringify(value);
 
-    // nothing to save (regression: it saved the string "undefined", which isn't json, so 'getObject' couldn't read it)
-    if (json === undefined) {
-        return false;
-    }
-
     try {
-        localStorage.setItem(key, json);
+        // regression: it saved the string "undefined", which isn't json
+        if (json === undefined) {
+            localStorage.removeItem(key);
+        } else {
+            localStorage.setItem(key, json);
+        }
         return true;
     } catch {
         return false;

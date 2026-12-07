@@ -1,4 +1,4 @@
-// Not re-exported from the entry point (used by the async helpers and 'Timeout').
+// Not re-exported from the entry point (used by the async helpers, 'Timeout', and 'announce').
 
 // `setTimeout` runs a longer delay (about 24.8 days) after just 1ms
 const MAX_DELAY = 2 ** 31 - 1;

@@ -15,15 +15,20 @@ type Politeness = NonNullable<AnnounceOptions["politeness"]>;
 
 interface Region {
     element: HTMLElement;
-    // the messages that wait until the screen readers watch the region, in order (`undefined` once they do)
-    waiting?: Required<AnnounceOptions & { message: string }>[];
+    // whether the screen readers watch it (a moment after it's added to the page)
+    ready: boolean;
+}
+
+interface Message extends Required<AnnounceOptions> {
+    message: string;
+    time: number; // when it was announced
 }
 
 // the live regions of each container (the page's body, or a modal dialog)
 const REGIONS = new WeakMap<Element, Partial<Record<Politeness, Region>>>();
 
-// the dialogs whose regions are dropped once they're closed
-const WATCHED_DIALOGS = new WeakSet<Element>();
+// the messages that wait for their region, in the order they were announced: one waits while an older one does, so they're read in that order ('assertive' ones don't wait for the 'polite' ones, they interrupt them anyway)
+const WAITING: Record<Politeness, Message[]> = { polite: [], assertive: [] };
 
 // a live region that was just added to the page isn't watched by the screen readers right away, so a message added in the meantime would be missed
 const NEW_REGION_DELAY = 100;
@@ -31,6 +36,9 @@ const NEW_REGION_DELAY = 100;
 // visually hidden, but still in the accessibility tree (unlike 'display: none')
 const VISUALLY_HIDDEN =
     "position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;";
+
+// sees the dialogs that are opened or closed (their 'open' attribute), also the library's `Dialog`, which is taken out of the page right after it's closed
+let dialogsObserver: MutationObserver | undefined;
 
 /**
  * Announces a message to screen readers, without showing it: for a change that a sighted user sees, but isn't where the focus is (like "Saved", "3 results", or "Game over").
@@ -49,43 +57,63 @@ export function announce(message: string, options: AnnounceOptions = {}) {
     }
 
     const { politeness = "polite", duration = 7000 } = options;
-    const region = getRegion(politeness);
 
-    if (region.waiting) {
-        region.waiting.push({ message, politeness, duration });
-        return;
+    WAITING[politeness].push({
+        message,
+        politeness,
+        duration,
+        time: Date.now(),
+    });
+    deliver();
+}
+
+/**
+ * Adds the waiting messages to their regions, in order, until one has to wait for its region.
+ */
+function deliver() {
+    forgetToggledDialogs();
+
+    for (const waiting of Object.values(WAITING)) {
+        while (waiting.length > 0) {
+            const { message, politeness, duration, time } = waiting[0];
+
+            // dropped once it would have been removed already (when the page keeps taking its regions out, for example, regression: it was tried again and again)
+            if (Date.now() - time > duration) {
+                waiting.shift();
+                continue;
+            }
+
+            const region = getRegion(politeness);
+
+            // (its timer delivers them once it's ready)
+            if (!region.ready) {
+                break;
+            }
+
+            waiting.shift();
+
+            const element = document.createElement("div");
+            element.textContent = message;
+            region.element.appendChild(element);
+
+            // (a delay longer than 'setTimeout' takes, like 'Infinity', would remove it right away)
+            longTimeout(() => element.remove(), duration);
+        }
     }
-
-    const element = document.createElement("div");
-    element.textContent = message;
-    region.element.appendChild(element);
-
-    // (a delay longer than 'setTimeout' takes, like 'Infinity', would remove it right away)
-    longTimeout(() => element.remove(), duration);
 }
 
 /**
  * The region where a message goes now: in the modal dialog on top, or the page.
  */
 function getRegion(politeness: Politeness) {
-    const dialog = topModalDialog();
     // (no body yet in a script in the head)
-    const container = dialog ?? document.body ?? document.documentElement;
+    const container =
+        topModalDialog() ?? document.body ?? document.documentElement;
     const existing = REGIONS.get(container)?.[politeness];
 
     // a region that was taken out of the page is added again, so it's new to the screen readers as well
     if (existing && existing.element.parentElement === container) {
         return existing;
-    }
-
-    if (dialog && !WATCHED_DIALOGS.has(dialog)) {
-        WATCHED_DIALOGS.add(dialog);
-        dialog.addEventListener("close", () => {
-            // unless it's from before it was opened again (the browser sends it later on)
-            if (!dialog.open) {
-                removeRegions(dialog);
-            }
-        });
     }
 
     return createRegion(container, politeness);
@@ -103,31 +131,56 @@ function createRegion(container: Element, politeness: Politeness) {
 
     container.appendChild(element);
 
-    const waiting: NonNullable<Region["waiting"]> = [];
-    const region: Region = { element, waiting };
+    const region: Region = { element, ready: false };
     REGIONS.set(container, { ...REGIONS.get(container), [politeness]: region });
 
-    // then the messages go where they would now (here, unless the dialog it's in was closed in the meantime)
     setTimeout(() => {
-        region.waiting = undefined;
-
-        for (const { message, ...options } of waiting) {
-            announce(message, options);
-        }
+        region.ready = true;
+        deliver();
     }, NEW_REGION_DELAY);
 
     return region;
 }
 
 /**
- * A closed dialog's regions are out of the accessibility tree, so they'd be new to the screen readers once it's opened again (and the library's `Dialog` is taken out of the page, and put back with them), new ones are added then.
+ * Once a dialog is opened or closed, its regions and the page's would be new to the screen readers, so new ones are added instead: a closed dialog's regions are out of the accessibility tree (and the library's `Dialog` is taken out of the page, then put back with them), and so are the page's while a modal dialog is open (the page is inert).
+ * Also for a dialog that was closed right before (the code that closes it often announces something next), since it reads the changes that the observer hasn't delivered yet.
  */
-function removeRegions(dialog: Element) {
-    const regions = REGIONS.get(dialog) ?? {};
-    REGIONS.delete(dialog);
+function forgetToggledDialogs() {
+    if (!dialogsObserver) {
+        dialogsObserver = new MutationObserver(forgetRegions);
+        dialogsObserver.observe(document.documentElement, {
+            subtree: true,
+            attributeFilter: ["open"],
+        });
+        return;
+    }
 
-    for (const region of Object.values(regions)) {
-        region.element.remove();
+    forgetRegions(dialogsObserver.takeRecords());
+}
+
+function forgetRegions(changes: MutationRecord[]) {
+    // (a <details> element has an 'open' attribute as well)
+    const dialogs = changes
+        .map((change) => change.target)
+        .filter((target) => target instanceof HTMLDialogElement);
+
+    if (dialogs.length === 0) {
+        return;
+    }
+
+    // (no body yet in a script in the head, the map doesn't mind a `null`)
+    for (const container of [
+        ...dialogs,
+        document.body,
+        document.documentElement,
+    ]) {
+        const regions = REGIONS.get(container) ?? {};
+        REGIONS.delete(container);
+
+        for (const region of Object.values(regions)) {
+            region.element.remove();
+        }
     }
 }
 
@@ -146,8 +199,7 @@ function topModalDialog() {
         focused = focused.parentElement?.closest("dialog");
     }
 
-    const dialogs =
-        document.querySelectorAll<HTMLDialogElement>("dialog[open]");
+    const dialogs = document.querySelectorAll("dialog[open]");
 
     for (let i = dialogs.length - 1; i >= 0; i--) {
         if (isModal(dialogs[i])) {
