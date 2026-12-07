@@ -201,7 +201,7 @@ describe("round", () => {
         expect(result).toBe(4.3);
 
         result = round(-4.5, 0);
-        expect(result).toBe(-4);
+        expect(result).toBe(-5);
     });
 
     test("The minimum decimal case is 0.", () => {
@@ -212,7 +212,16 @@ describe("round", () => {
     test("Rounds the number as it's written (regression: '1.005' was rounded down, since '1.005 * 100' is '100.49999999999999').", () => {
         expect(round(1.005, 2)).toBe(1.01);
         expect(round(8.345, 2)).toBe(8.35);
-        expect(round(-1.005, 2)).toBe(-1);
+        expect(round(-1.005, 2)).toBe(-1.01);
+    });
+
+    test("Rounds a negative half away from zero, like a positive one (regression: it was rounded up, like 'Math.round' does, so '-1.005' was '-1').", () => {
+        expect(round(-2.5, 0)).toBe(-3);
+        expect(round(-8.345, 2)).toBe(-8.35);
+        expect(round(-0.05, 1)).toBe(-0.1);
+        // still towards the nearest one otherwise
+        expect(round(-2.4, 0)).toBe(-2);
+        expect(round(-2.6, 0)).toBe(-3);
     });
 
     test("Works with very large/small numbers, and non-finite ones.", () => {
@@ -362,6 +371,25 @@ describe("properties", () => {
                     expect(round(rounded, dec) === rounded).toBe(true);
                 }
             )
+        );
+    });
+
+    test("'round' rounds a negative number like the positive one.", () => {
+        const valueAndDec = fc.oneof(
+            fc.tuple(finite, fc.integer({ min: 0, max: 15 })),
+            // a half (like '1.005' with 2 decimals), which a random number hardly ever is
+            fc
+                .tuple(
+                    fc.integer({ min: 0, max: 1e9 }),
+                    fc.integer({ min: 0, max: 6 })
+                )
+                .map(([digits, dec]) => [Number(`${digits}5e-${dec + 1}`), dec])
+        );
+
+        fc.assert(
+            fc.property(valueAndDec, ([value, dec]) => {
+                expect(round(-value, dec) === -round(value, dec)).toBe(true);
+            })
         );
     });
 

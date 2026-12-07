@@ -66,6 +66,16 @@ describe("Local Storage", () => {
         expect(saveObject("key", "a lot of data")).toBe(false);
     });
 
+    test("A value that has no json (like 'undefined', or a function) isn't saved, and returns false (regression: it saved the string \"undefined\" and returned true).", () => {
+        saveObject("key", { level: 1 });
+
+        for (const value of [undefined, () => 1, Symbol("a")]) {
+            expect(saveObject("key", value)).toBe(false);
+        }
+        // what was saved before is still there
+        expect(localStorage.getItem("key")).toBe('{"level":1}');
+    });
+
     test("A value that can't be converted to json still throws (it's not a storage problem).", () => {
         const circular: Record<string, unknown> = {};
         circular.self = circular;

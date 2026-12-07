@@ -81,6 +81,7 @@ export function numberOfDigits(theNumber: number) {
 
 /**
  * Rounds a number to a specified decimal case (a whole number, `0` or more).
+ * A half is rounded away from zero, the same for a negative number (`round(2.5, 0)` is `3`, and `round(-2.5, 0)` is `-3`, where `Math.round` gives `-2`).
  */
 export function round(num: number, dec: number) {
     dec = dec < 0 ? 0 : Math.floor(dec);
@@ -98,7 +99,10 @@ export function round(num: number, dec: number) {
         return num;
     }
 
-    return shiftPoint(Math.round(shifted), -dec);
+    // 'Math.round' rounds a negative half up, towards zero (regression: '-1.005' was '-1', while '1.005' was '1.01')
+    const rounded = Math.sign(shifted) * Math.round(Math.abs(shifted));
+
+    return shiftPoint(rounded, -dec);
 }
 
 /**
