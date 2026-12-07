@@ -73,13 +73,17 @@ function typeCheck(name, compilerOptions, files) {
 
 try {
     // the files that are published (from the 'files' field)
-    const [{ filename }] = JSON.parse(
+    const packed = JSON.parse(
         execFileSync(
             "npm",
             ["pack", "--json", "--silent", "--pack-destination", project],
             { cwd: root, encoding: "utf8" }
         )
     );
+    // npm 11 lists the packed packages in an array, and npm 12 (which the release workflow uses) in an object by their names (regression: it failed the release)
+    const [{ filename }] = Array.isArray(packed)
+        ? packed
+        : Object.values(packed);
     const installed = join(project, "node_modules", ...pkg.name.split("/"));
     mkdirSync(installed, { recursive: true });
     run("tar", [
