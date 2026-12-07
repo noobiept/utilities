@@ -239,6 +239,49 @@ describe("Dialog", () => {
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 
+    test("A key that was pressed before it opened doesn't act on it (the rest of that key press, and its repeats while it's held down), but a key pressed in it does.", () => {
+        const dialog = new Dialog({ title: "", body: "" });
+        dialog.open();
+        const ok = dialog.buttons!.querySelector("button")!;
+
+        // whether the browser was kept from doing what the key does (the 'keypress' of 'enter' clicks a button)
+        const prevented = (
+            type: "keydown" | "keypress" | "keyup",
+            init: KeyboardEventInit = {}
+        ) => {
+            const event = new KeyboardEvent(type, {
+                key: "Enter",
+                bubbles: true,
+                cancelable: true,
+                ...init,
+            });
+            ok.dispatchEvent(event);
+
+            return event.defaultPrevented;
+        };
+
+        // the 'enter' that opened it (its 'keydown' came before), held down
+        expect(prevented("keypress")).toBe(true);
+        expect(prevented("keydown", { repeat: true })).toBe(true);
+        expect(prevented("keypress")).toBe(true);
+        expect(prevented("keyup")).toBe(false);
+
+        // pressed again, in the dialog (and held down)
+        expect(prevented("keydown")).toBe(false);
+        expect(prevented("keypress")).toBe(false);
+        expect(prevented("keydown", { repeat: true })).toBe(false);
+        expect(prevented("keypress")).toBe(false);
+        // another key is still from before
+        expect(prevented("keypress", { key: "a" })).toBe(true);
+        expect(prevented("keyup")).toBe(false);
+
+        // a key that was still down when it closed is from before it was opened again
+        prevented("keydown");
+        dialog.close();
+        dialog.open();
+        expect(prevented("keypress")).toBe(true);
+    });
+
     describe("'closeOnOverlay'", () => {
         // jsdom doesn't do the layout, so the dialog's box is at (0, 0) with no size
         const inside = { x: 0, y: 0 };
@@ -542,6 +585,11 @@ describe("Dialog", () => {
             expect(buttons().map((button) => button.textContent)).toEqual([
                 "Ok",
                 "Cancel",
+            ]);
+            // the focus starts on the safer answer (where the browser's 'showModal()' moves it)
+            expect(buttons().map((button) => button.autofocus)).toEqual([
+                false,
+                true,
             ]);
             buttons()[0].click();
 

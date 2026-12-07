@@ -67,6 +67,58 @@ test.describe("Dialog", () => {
         await expect(page.locator("#ModalDialogCount")).toHaveText("1");
     });
 
+    for (const key of ["Enter", "Space"]) {
+        test(`Should not answer a confirm opened from the 'keydown' of the '${key}' key with the rest of that key press (regression: it clicked the button that took the focus).`, async ({
+            page,
+        }) => {
+            // like a field that asks before doing what the key is for
+            await page.evaluate(async (key) => {
+                const devBuild = "/build/index.js";
+                const { Dialog } = await import(devBuild);
+                const field = document.createElement("input");
+                field.id = "Field";
+                field.addEventListener("keydown", async (event) => {
+                    if (event.code === key) {
+                        const confirmed = await Dialog.confirm({
+                            title: "Delete",
+                            body: "Delete the file?",
+                        });
+                        field.dataset.answer = String(confirmed);
+                    }
+                });
+                document.body.appendChild(field);
+            }, key);
+
+            const field = page.locator("#Field");
+            await field.focus();
+            await page.keyboard.press(key);
+
+            const dialog = page.getByRole("alertdialog", { name: "Delete" });
+            await expect(dialog).toBeVisible();
+            await expect(field).not.toHaveAttribute("data-answer");
+
+            // a key pressed in the dialog works
+            await page.keyboard.press("Escape");
+            await expect(dialog).toHaveCount(0);
+            await expect(field).toHaveAttribute("data-answer", "false");
+        });
+    }
+
+    test("Should stay open while the 'enter' key that opened it is held down (regression: its repeat clicked the dialog's button).", async ({
+        page,
+    }) => {
+        await page.locator("#OpenModalDialog").focus();
+        await page.keyboard.down("Enter");
+        await page.keyboard.down("Enter"); // a repeat, since it's still down
+        await page.keyboard.up("Enter");
+        await expect(page.locator(".dialog")).toBeVisible();
+        await expect(page.locator("#ModalDialogCount")).toHaveText("0");
+
+        await page.keyboard.press("Enter");
+        await expect(page.locator(".dialog")).toHaveCount(0);
+        await expect(page.locator("#ModalDialogCount")).toHaveText("1");
+    });
+
     test("Should keep the keyboard away from the page behind a modal dialog.", async ({
         page,
     }) => {
@@ -300,9 +352,9 @@ test.describe("Dialog", () => {
         await expect(
             page.getByRole("alertdialog", { name: "Delete" })
         ).toHaveAccessibleDescription("Delete the file?");
-        // the focus is on its first button, 'Delete'
+        // the focus starts on the safer answer
         await expect(
-            page.getByRole("button", { name: "Delete" })
+            page.getByRole("button", { name: "Cancel" })
         ).toBeFocused();
         await page.keyboard.press("Escape");
         expect(await escaped).toBe(false);
@@ -325,5 +377,52 @@ test.describe("Dialog", () => {
         await expect(dialog).toHaveCount(0);
         await page.locator("#Announce").click();
         await expect(page.getByRole("log")).toHaveText("Message number 1.");
+    });
+
+    test("Should announce in a new region once the dialog is opened again (the old one would be new to the screen readers as well).", async ({
+        page,
+    }) => {
+        await withDialog(
+            page,
+            `const dialog = new Dialog({ title: "Saving", body: "" });
+            dialog.open();
+            announce("Opened");
+            window.reopen = () => {
+                dialog.close();
+                setTimeout(() => {
+                    dialog.open();
+                    announce("Saved");
+                }, 50);
+            };`
+        );
+        const dialog = page.getByRole("dialog", { name: "Saving" });
+        const log = dialog.getByRole("log");
+        await expect(log).toHaveText("Opened");
+        await log.evaluate((element) => element.setAttribute("data-old", ""));
+
+        await page.evaluate(() => (window as any).reopen());
+        await expect(log).toHaveText("Saved");
+        await expect(log).not.toHaveAttribute("data-old");
+    });
+
+    test("Should announce in the modal dialog on top, even when it comes first in the page.", async ({
+        page,
+    }) => {
+        // the page's own dialog (before the library's, which is added at the end of the page), opened over the library's
+        await withDialog(
+            page,
+            `new Dialog({ title: "Below", body: "" }).open();
+            const settings = document.createElement("dialog");
+            settings.setAttribute("aria-label", "Settings");
+            settings.append(document.createElement("button"));
+            document.body.prepend(settings);
+            settings.showModal();
+            announce("Saved");`
+        );
+
+        await expect(
+            page.getByRole("dialog", { name: "Settings" }).getByRole("log")
+        ).toHaveText("Saved");
+        await expect(page.locator(".dialog .announce")).toHaveCount(0);
     });
 });

@@ -131,6 +131,7 @@ export class Dialog {
     private readonly onClose?: () => void;
     private previousFocus?: HTMLElement; // where to give the focus back to, once the modal dialog is closed
     private opened = false;
+    private readonly keysPressedInside = new Set<string>(); // the keys that were pressed in the dialog since it was opened (and are still down)
 
     /**
      * The texts of the buttons, when a dialog doesn't have its own (`okText`/`cancelText`): in English by default, set them once in the language of the page.
@@ -163,6 +164,7 @@ export class Dialog {
 
     /**
      * Open a dialog with an 'ok' and a 'cancel' button.
+     * The focus starts on the 'cancel' button.
      *
      * @return Resolves with `true` when it's closed with the 'ok' button, or `false` otherwise (the 'cancel' button, or the 'escape' key).
      */
@@ -177,6 +179,8 @@ export class Dialog {
                 args.cancelText ?? Dialog.texts.cancel,
                 () => dialog.close()
             );
+            // the focus starts on the safer answer, so a stray 'enter' doesn't confirm (the 'ok' button is still first, in the order they're read and tabbed through)
+            cancel.autofocus = true;
             const dialog: Dialog = new Dialog({
                 title: args.title,
                 body: args.body,
@@ -219,6 +223,43 @@ export class Dialog {
         if (this.modal && args.closeOnOverlay) {
             this.closeOnBackdrop();
         }
+
+        this.ignoreKeysPressedBefore();
+    }
+
+    /**
+     * A key that was pressed before the dialog opened (the 'enter' that opened it, from a 'keydown' listener, or held down) doesn't act on the dialog: the rest of that key press goes to the control that took the focus (its 'keypress' clicks a button, and so does each 'keydown' repeat while it's held down), which would close it right away (and answer a `confirm()`).
+     */
+    private ignoreKeysPressedBefore() {
+        const options = { capture: true };
+
+        this.container.addEventListener(
+            "keydown",
+            (event) => {
+                if (!event.repeat) {
+                    this.keysPressedInside.add(event.key);
+                } else if (!this.keysPressedInside.has(event.key)) {
+                    event.preventDefault();
+                }
+            },
+            options
+        );
+        this.container.addEventListener(
+            "keypress",
+            (event) => {
+                if (!this.keysPressedInside.has(event.key)) {
+                    event.preventDefault();
+                }
+            },
+            options
+        );
+        this.container.addEventListener(
+            "keyup",
+            (event) => {
+                this.keysPressedInside.delete(event.key);
+            },
+            options
+        );
     }
 
     private createContainer(args: DialogArgs) {
@@ -324,6 +365,7 @@ export class Dialog {
         }
 
         const focused = document.activeElement;
+        this.keysPressedInside.clear();
 
         // it's only opened once it's shown, so it can be opened again if this fails
         document.body.appendChild(this.container);
