@@ -83,6 +83,7 @@
 - The package check also checks that a bundler leaves out what isn't used (importing just `sleep` bundles less than a tenth of the library).
 - The e2e tests check the dialog's roles and heading, its dark colors, that it follows the browser's font size, and `announce` in a modal dialog. The dialog playground has an `announce` button and a color scheme option.
 - Property-based tests (with `fast-check`) check the number, string, random, collision, `deepClone`, and `timeToString` functions with random values (they found the `round` bug).
+- Updated the runtimes (Node 26.14, pnpm 12.26) and the package dependencies to their latest versions (TypeScript stays on v6, the tooling doesn't support v7 yet).
 
 # v8.0.0 - 14/11/2026
 
