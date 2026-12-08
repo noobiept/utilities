@@ -263,17 +263,25 @@ describe("announce", () => {
         expect(regions().map(messages)).toEqual([["Level 3"]]);
     });
 
-    test("In a browser without the ':modal' selector, it's added to the page.", () => {
+    test("In a browser without the ':modal' selector, it's added to the dialog with the focus (regression: it went to the page, which is inert behind a modal dialog), or else to the page.", () => {
         const dialog = openDialog(true);
         vi.spyOn(dialog, "matches").mockImplementation(() => {
             throw new DOMException("Unknown selector.", "SyntaxError");
         });
 
+        // without the focus, it can't be told apart from a non-modal dialog
         announce("In the page");
         vi.advanceTimersByTime(100);
-
         expect(regions(dialog)).toHaveLength(0);
-        expect(regions()).toHaveLength(1);
+        expect(regions().map(messages)).toEqual([["In the page"]]);
+
+        const button = document.createElement("button");
+        dialog.appendChild(button);
+        button.focus();
+
+        announce("In the dialog");
+        vi.advanceTimersByTime(100);
+        expect(regions(dialog).map(messages)).toEqual([["In the dialog"]]);
     });
 
     test("A region that was taken out of the page is added again.", () => {

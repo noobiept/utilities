@@ -48,6 +48,7 @@ let dialogsObserver: MutationObserver | undefined;
  *
  * The message is added to a visually hidden live region (`aria-live`), which the screen readers read out when something is added to it (the same message again as well).
  * While a modal dialog is open, the rest of the page is inert (the screen readers ignore it), so the message is added to a live region in the dialog instead.
+ * (In the browsers without the `:modal` selector, before Chrome 105, Firefox 103 and Safari 15.6, that's the dialog with the focus.)
  *
  * It does nothing outside of a browser.
  */
@@ -192,13 +193,15 @@ function topModalDialog() {
     let focused = document.activeElement?.closest("dialog");
 
     while (focused) {
-        if (isModal(focused)) {
+        // without the ':modal' selector, the open dialog with the focus is taken as the modal one (a non-modal dialog isn't inert, so a message in it is read as well, regression: it went to the page, which is inert behind a modal dialog)
+        if (isModal(focused) ?? focused.open) {
             return focused;
         }
         // (a non-modal dialog in it)
         focused = focused.parentElement?.closest("dialog");
     }
 
+    // (without the ':modal' selector, the ones without the focus can't be told apart from the non-modal ones)
     const dialogs = document.querySelectorAll("dialog[open]");
 
     for (let i = dialogs.length - 1; i >= 0; i--) {
@@ -210,11 +213,13 @@ function topModalDialog() {
     return undefined;
 }
 
+/**
+ * Whether the dialog is modal, or `undefined` in a browser without the `:modal` selector (from 2022), where it can't be told.
+ */
 function isModal(dialog: Element) {
     try {
         return dialog.matches(":modal");
     } catch {
-        // a browser without the ':modal' selector (from 2022), or jsdom
-        return false;
+        return undefined;
     }
 }

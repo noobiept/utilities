@@ -29,6 +29,7 @@ They still work, and are removed in v10.
 - `mapConcurrent` rejects (instead of throwing from the call) when the items aren't iterable, or their iterator throws, like with its other errors.
 - `Timer` ticks once every `interval` when it's longer than about 24.8 days (`setInterval` ran it every millisecond, without the time moving).
 - `Preload.load()` takes a string as the third argument as the `type`, like in v8 (from JavaScript, it was ignored, so a file without the extension of its type was loaded as text). The options (`{ type }`) are still the way to give it.
+- `announce` adds the message to the dialog with the focus in the browsers without the `:modal` selector (before Chrome 105, Firefox 103 and Safari 15.6), where it went to the page, which is inert behind a modal dialog (so the screen readers didn't read it).
 
 ## Documentation
 
