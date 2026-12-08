@@ -76,6 +76,15 @@ function report(error: unknown) {
  * A union of the event types (`EventDispatcher<'anEvent' | 'somethingElse'>`) works as well, then the data isn't typed.
  *
  * Like with the DOM events, a listener that throws doesn't stop the others: the error is reported (with `reportError`) instead of thrown from `dispatchEvent`.
+ *
+ * So in a test, an `expect()` that fails in a listener doesn't fail the test.
+ * With Vitest and jsdom, the error is an `error` event on the window, which Vitest reports as an unhandled error: the run fails, but not the test that caused it, and nothing fails when the page has its own `error` listener on the window.
+ * Check the data after `dispatchEvent()` instead, with a mock listener for example:
+ *
+ *     const listener = vi.fn();
+ *     instance.addEventListener('anEvent', listener);
+ *     instance.onClick();
+ *     expect(listener).toHaveBeenCalledWith({ something: 'here' });
  */
 export class EventDispatcher<
     Events extends string | object = Record<string, any>,

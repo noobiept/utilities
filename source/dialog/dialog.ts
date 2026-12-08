@@ -118,6 +118,32 @@ function isOutside(element: Element, event: MouseEvent) {
  * The 'enter', 'space', or 'escape' key that opened it (from a `keydown` listener, or held down) doesn't act on it, so it doesn't close it right away (from a listener in a shadow root, call `preventDefault()` on the 'escape' key yourself).
  * For assistive technologies, it's named after its title (which is a heading, an `<h2>`) and described by its body.
  *
+ * A page that listens to the keys itself (on the `window`, like a game's controls) gets the keys of the dialog as well, and its `preventDefault()` stops the 'enter' and 'space' keys from clicking the dialog's buttons, and the 'escape' key from closing it.
+ * So leave alone the keys that go to a dialog (to a control in it, or to the `<dialog>` itself, which a click on its text can focus), and all the keys while a modal dialog is open (the page behind it is inert, wherever the focus is):
+ *
+ *     window.addEventListener("keydown", (event) => {
+ *         if (event.target instanceof Element && event.target.closest("dialog")) {
+ *             return;
+ *         }
+ *
+ *         if ([...document.querySelectorAll("dialog[open]")].some(isModal)) {
+ *             return;
+ *         }
+ *
+ *         // (...) the page's own keys
+ *     });
+ *
+ *     function isModal(dialog: Element) {
+ *         // the ':modal' selector is from Chrome 105, Firefox 103 and Safari 15.6, it throws in the browsers before them
+ *         try {
+ *             return dialog.matches(":modal");
+ *         } catch {
+ *             return false;
+ *         }
+ *     }
+ *
+ * jsdom doesn't have `showModal()`, so there a modal dialog is shown like a non-modal one, and the `:modal` selector never matches (stub the dialog's `matches()` to test this).
+ *
  * The buttons' texts are in English by default, they can be set once in the language of the page with `Dialog.texts`:
  *
  *     Dialog.texts = { ok: "Aceitar", cancel: "Cancelar" };
