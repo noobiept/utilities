@@ -493,6 +493,53 @@ describe("Timer", () => {
         }
     });
 
+    describe("an interval longer than 'setInterval' takes (about 24.8 days)", () => {
+        const interval = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+        test("Ticks once every interval, and ends like the others (regression: it ticked every millisecond, without the time moving).", () => {
+            const onTick = vi.fn();
+            const onEnd = vi.fn();
+            const timer = new Timer();
+
+            timer.start({ interval, onTick, endValue: 2 * interval, onEnd });
+
+            vi.advanceTimersByTime(1000);
+            expect(onTick).not.toHaveBeenCalled();
+
+            vi.advanceTimersByTime(interval - 1000);
+            expect(onTick).toHaveBeenCalledTimes(1);
+            expect(timer.getTimeMilliseconds()).toBe(interval);
+
+            vi.advanceTimersByTime(interval);
+            expect(onTick).toHaveBeenCalledTimes(2);
+            expect(onEnd).toHaveBeenCalledTimes(1);
+            expect(timer.isActive()).toBe(false);
+            expect(timer.getTimeMilliseconds()).toBe(2 * interval);
+
+            // no more ticks once it ended
+            vi.advanceTimersByTime(2 * interval);
+            expect(onTick).toHaveBeenCalledTimes(2);
+        });
+
+        test("Stops ticking with 'stop()', and goes on with 'resume()'.", () => {
+            const onTick = vi.fn();
+            const timer = new Timer();
+
+            timer.start({ interval, onTick });
+            vi.advanceTimersByTime(interval / 2);
+            timer.stop();
+
+            vi.advanceTimersByTime(2 * interval);
+            expect(onTick).not.toHaveBeenCalled();
+
+            timer.resume();
+            vi.advanceTimersByTime(interval);
+            expect(onTick).toHaveBeenCalledTimes(1);
+            expect(timer.getTimeMilliseconds()).toBe(interval);
+            timer.stop();
+        });
+    });
+
     test("The '.add()' method updates the html element right away (regression: it waited for the next tick, so a stopped timer never showed it).", () => {
         const element = document.createElement("div");
         const timer = new Timer({ updateElement: { element } });

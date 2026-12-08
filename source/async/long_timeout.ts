@@ -1,7 +1,7 @@
-// Not re-exported from the entry point (used by the async helpers, 'Timeout', and 'announce').
+// Not re-exported from the entry point (used by the async helpers, 'Timeout', 'Timer', and 'announce').
 
-// `setTimeout` runs a longer delay (about 24.8 days) after just 1ms
-const MAX_DELAY = 2 ** 31 - 1;
+// `setTimeout` runs a longer delay (about 24.8 days) after just 1ms (and `setInterval` every 1ms)
+export const MAX_DELAY = 2 ** 31 - 1;
 
 /**
  * Like `setTimeout`, but it also works with delays longer than `MAX_DELAY` (an `Infinity` delay never runs).

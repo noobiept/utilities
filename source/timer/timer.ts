@@ -3,6 +3,7 @@ import {
     TimeToStringArgs,
 } from "../time_to_string/time_to_string.js";
 import { isNumber, isFunction } from "../is_type/is_type.js";
+import { longTimeout, MAX_DELAY } from "../async/long_timeout.js";
 
 export type UpdateFormat =
     Omit<TimeToStringArgs, "time"> | ((timer: Timer) => string);
@@ -40,7 +41,7 @@ export class Timer {
     private end_value?: number;
     private end_callback?: () => any;
     private tick_callback?: () => any;
-    private interval_f?: number;
+    private stop_ticking?: () => void; // stops the ticks of the timer that is running
     private element?: HTMLElement;
     private update_html?: (timer: Timer) => string;
 
@@ -105,7 +106,7 @@ export class Timer {
         this.tick_base = this.time_count;
         this.resumed_at = performance.now();
 
-        this.interval_f = window.setInterval(() => {
+        const tick = () => {
             // count the ticks from a monotonic clock, so the counter doesn't drift away from elapsed time (intervals aren't exact, and browsers throttle timers on background tabs)
             const elapsed = performance.now() - this.resumed_at;
             const total = Math.round(elapsed / interval) * interval;
@@ -142,17 +143,33 @@ export class Timer {
                     this.end_callback();
                 }
             }
-        }, interval);
+        };
+
+        // 'setInterval' runs a longer interval (about 24.8 days) every millisecond, so each tick of one is scheduled on its own (regression: it ticked all the time, without the time moving)
+        if (interval > MAX_DELAY) {
+            let cancel: () => void;
+            const schedule = () => {
+                // the next one first, so a tick that stops the timer cancels it
+                cancel = longTimeout(() => {
+                    schedule();
+                    tick();
+                }, interval);
+            };
+
+            schedule();
+            this.stop_ticking = () => cancel();
+        } else {
+            const id = window.setInterval(tick, interval);
+            this.stop_ticking = () => window.clearInterval(id);
+        }
     }
 
     /**
      * Stop counting.
      */
     stop() {
-        if (this.interval_f) {
-            window.clearInterval(this.interval_f);
-            this.interval_f = undefined;
-        }
+        this.stop_ticking?.();
+        this.stop_ticking = undefined;
 
         this.is_active = false;
     }
