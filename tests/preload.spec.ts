@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { test, expect, type Page } from "@playwright/test";
 
 // These run in a real browser, since the unit tests mock the XMLHttpRequest/Image/Audio objects (and can't catch how the browser really behaves).
@@ -29,12 +31,12 @@ function preload(page: Page, manifest: ManifestData) {
         }>((resolve) => {
             preload.addEventListener(
                 "complete",
-                (data: { loaded_ids: string[]; failed_ids: string[] }) => {
+                (data: { loadedIds: string[]; failedIds: string[] }) => {
                     events.push("complete");
                     (window as any).preload = preload; // to check the loaded files afterwards
                     resolve({
-                        loaded: data.loaded_ids,
-                        failed: data.failed_ids,
+                        loaded: data.loadedIds,
+                        failed: data.failedIds,
                         events,
                     });
                 }
@@ -92,12 +94,12 @@ test.describe("Preload", () => {
             const preload = (window as any).preload;
 
             return {
-                json: preload.get("json"),
-                json2: preload.get("json2"),
-                text: preload.get("text"),
-                image: preload.get("image") instanceof HTMLImageElement,
-                mp3: preload.get("mp3") instanceof HTMLAudioElement,
-                ogg: preload.get("ogg") instanceof HTMLAudioElement,
+                json: preload.getJson("json"),
+                json2: preload.getJson("json2"),
+                text: preload.getText("text"),
+                image: preload.getImage("image") instanceof HTMLImageElement,
+                mp3: preload.getAudio("mp3") instanceof HTMLAudioElement,
+                ogg: preload.getAudio("ogg") instanceof HTMLAudioElement,
             };
         });
         expect(loaded).toEqual({
@@ -259,8 +261,8 @@ test.describe("Preload", () => {
         });
 
         // in the order they finished loading
-        expect(result.loaded.failed_ids).toEqual([]);
-        expect([...result.loaded.loaded_ids].sort()).toEqual(["mp3", "text"]);
+        expect(result.loaded.failedIds).toEqual([]);
+        expect([...result.loaded.loadedIds].sort()).toEqual(["mp3", "text"]);
         expect(result.unloaded).toBe(true);
         expect(result.mp3).toBeNull();
         expect(result.error).toBe(true);
@@ -287,8 +289,8 @@ test.describe("Preload", () => {
             });
             preload.addEventListener(
                 "complete",
-                (data: { failed_ids: string[] }) => {
-                    events.push(`complete ${data.failed_ids}`);
+                (data: { failedIds: string[] }) => {
+                    events.push(`complete ${data.failedIds}`);
                 }
             );
 
@@ -318,6 +320,159 @@ test.describe("Preload", () => {
             loaded: [],
             failed: [],
             events: ["complete"],
+        });
+    });
+
+    test("Should decode the audio files with 'decodeAudio' (Web Audio), and fail one that can't be decoded.", async ({
+        page,
+    }) => {
+        await page.route("**/sound.wav", (route) =>
+            route.fulfill({ contentType: "audio/wav", body: silentWav() })
+        );
+        await page.route("**/broken.mp3", (route) =>
+            route.fulfill({ contentType: "audio/mpeg", body: "not a sound" })
+        );
+
+        const result = await page.evaluate(async () => {
+            const devBuild = "/build/index.js";
+            const { Preload } = await import(devBuild);
+            // (an offline context doesn't need a click on the page first)
+            const context = new OfflineAudioContext(1, 22050, 22050);
+            const preload = new Preload({
+                decodeAudio: (data: ArrayBuffer) =>
+                    context.decodeAudioData(data),
+            });
+            const errors: string[] = [];
+
+            preload.addEventListener(
+                "error",
+                (data: { id: string; error?: Error }) => {
+                    errors.push(`${data.id} ${data.error instanceof Error}`);
+                }
+            );
+
+            const { loadedIds, failedIds } = await preload.loadManifest([
+                { id: "wav", path: "sound.wav" },
+                { id: "mp3", path: "assets/scumm_bar.mp3" },
+                { id: "broken", path: "broken.mp3" },
+            ]);
+            const isSound = (audio: unknown) =>
+                audio instanceof AudioBuffer && audio.duration > 0;
+
+            return {
+                loaded: [...loadedIds].sort(),
+                failed: failedIds,
+                errors,
+                wav: isSound(preload.getAudio("wav")),
+                mp3: isSound(preload.getAudio("mp3")),
+            };
+        });
+
+        expect(result).toEqual({
+            loaded: ["mp3", "wav"],
+            failed: ["broken"],
+            errors: ["broken true"],
+            wav: true,
+            mp3: true,
+        });
+    });
+
+    test("Should fail a file that takes longer than the 'timeout', with a 'TimeoutError'.", async ({
+        page,
+    }) => {
+        // a server that really answers late (WebKit doesn't time out a request that waits on a 'page.route', which holds it outside of its network)
+        const server = createServer((_request, response) => {
+            const timer = setTimeout(() => {
+                response.writeHead(200, { "access-control-allow-origin": "*" });
+                response.end("slow");
+            }, 2000);
+            response.on("close", () => clearTimeout(timer));
+        });
+        await new Promise<void>((resolve) =>
+            server.listen(0, "127.0.0.1", resolve)
+        );
+        const { port } = server.address() as AddressInfo;
+
+        try {
+            const result = await page.evaluate(async (slowUrl) => {
+                const devBuild = "/build/index.js";
+                const { Preload } = await import(devBuild);
+                const preload = new Preload({ timeout: 200 });
+                const errors: string[] = [];
+
+                preload.addEventListener(
+                    "error",
+                    (data: { id: string; status: number; error?: Error }) => {
+                        errors.push(
+                            `${data.id} ${data.status} ${data.error?.name}`
+                        );
+                    }
+                );
+
+                const { loadedIds, failedIds } = await preload.loadManifest([
+                    { id: "slow", path: slowUrl },
+                    { id: "text", path: "assets/text.txt" },
+                ]);
+
+                return { loaded: loadedIds, failed: failedIds, errors };
+            }, `http://127.0.0.1:${port}/slow.txt`);
+
+            expect(result).toEqual({
+                loaded: ["text"],
+                failed: ["slow"],
+                errors: ["slow 0 TimeoutError"],
+            });
+        } finally {
+            server.closeAllConnections();
+            server.close();
+        }
+    });
+
+    test("Should reject with a 'PreloadError' for a file that failed, with 'rejectOnError' (unless it's optional).", async ({
+        page,
+    }) => {
+        await page.route("**/missing.txt", (route) =>
+            route.fulfill({ status: 404, body: "not found" })
+        );
+
+        const result = await page.evaluate(async () => {
+            const devBuild = "/build/index.js";
+            const { Preload, PreloadError } = await import(devBuild);
+            const preload = new Preload();
+            const options = { rejectOnError: true };
+
+            const optional = await preload.loadManifest(
+                [
+                    { id: "text", path: "assets/text.txt" },
+                    { id: "missing", path: "missing.txt", optional: true },
+                ],
+                options
+            );
+            const error = await preload
+                .loadManifest(
+                    [
+                        { id: "json", path: "assets/test.json" },
+                        { id: "missing", path: "missing.txt" },
+                    ],
+                    options
+                )
+                .catch((error: Error) => error);
+
+            return {
+                optional: optional.failedIds,
+                isPreloadError: error instanceof PreloadError,
+                message: error.message,
+                failed: error.failedIds,
+                loaded: error.result.loadedIds,
+            };
+        });
+
+        expect(result).toEqual({
+            optional: ["missing"],
+            isPreloadError: true,
+            message: "Preload: couldn't load 'missing'.",
+            failed: ["missing"],
+            loaded: ["json"],
         });
     });
 });

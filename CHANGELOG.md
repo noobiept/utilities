@@ -6,20 +6,30 @@
 
 ## Added
 
+- `Preload` takes a `decodeAudio` function, which decodes the audio files instead of loading them into an `<audio>` element: for Web Audio, `new Preload({ decodeAudio: (data) => context.decodeAudioData(data) })` gives an `AudioBuffer` for each one (and `getAudio()` is typed after it). A file that can't be decoded fails, with an `error` event that has the decoding's error.
+- `Preload.load()` and `loadManifest()` have the `rejectOnError` option: once the files are done, the promise rejects with a `PreloadError` (with the `failedIds` and the whole `result`) when a file failed, so awaiting it is enough to know that the files are there. A manifest file can be `optional` (like the music of a game), then it can fail without failing the promise.
+- `Preload` has typed getters: `getImage()`, `getAudio()`, `getText()`, and `getJson<T>()` give `undefined` when there's no file of that kind with the id, and `requireImage()`, `requireAudio()`, `requireText()`, and `requireJson<T>()` throw an error that names the id (for the files that the page can't do without). They're static as well, for the files loaded with `saveGlobal`.
+- `Preload` takes a `timeout`, how long a file can take to load (in milliseconds): one that takes longer fails, with an `error` event that has a `TimeoutError`.
 - `removeObject(key)` removes a key from the local storage, and returns `false` when the storage can't be used (like `saveObject`).
 - The `EasingName` type, the names of the `Easing` functions (`Easing[name]` is an `EasingFunction`).
-- The `partialDaytime` and `shortString` formats of `timeToString` (and the `Timer`), the camelCase names of `partial_daytime` and `short_string` (which are deprecated, see below).
+- camelCase names for the snake_case ones (which are deprecated, see below): `failedIds` and `loadedIds` in the result of `Preload.load()`/`loadManifest()` and the `complete` event, the `partialDaytime` and `shortString` formats of `timeToString` (and the `Timer`), and the `audioOgg` and `audioMp3` file types of `Preload`.
 
 ## Deprecated
 
 They still work, and are removed in v10.
 
+- `failed_ids` and `loaded_ids` (of `Preload`'s result and `complete` event), use `failedIds` and `loadedIds` (the same lists). The result only lists the new names (in `Object.keys()`, JSON, a spread, or a `toEqual()`), the old ones are still there to read (`result.failed_ids`).
 - The `partial_daytime` and `short_string` formats of `timeToString` and the `Timer`, use `partialDaytime` and `shortString`.
+- The `audio_ogg` and `audio_mp3` file types of `Preload`, use `audioOgg` and `audioMp3`.
 - A string as the third argument of `withTimeout`, give the message in the options instead (`withTimeout(task, ms, { message })`), like the options of the other async functions.
 
 ## Fixed
 
 - `lerp` (and `mapRange`, which uses it) is exact when `start` and `end` are the same (`lerp(123.4, 123.4, 0.2)` was `123.40000000000002`), never steps backwards as `t` grows (it went from `2.08` back to `2.0799999999999996`), and stays between `start` and `end` (`lerp(100, 100.00000000000001, 0.021)` was `99.99999999999999`). It's still exact at the ends. It's the algorithm of C++'s `std::lerp`.
+
+## Development
+
+- The e2e tests check `Preload`'s `decodeAudio` (with Web Audio), `timeout`, and `rejectOnError` in the browsers, and the preload playground plays the sounds with Web Audio as well.
 
 # v9.0.0 - 07/12/2026
 

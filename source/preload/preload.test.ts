@@ -17,7 +17,13 @@ import {
     generateFakeImageResponse,
     generateFakeAudioResponse,
 } from "../tests/mocks/generate_data.js";
-import { Preload, type PreloadResult } from "./preload.js";
+import { TimeoutError } from "../async/async.js";
+import {
+    Preload,
+    PreloadError,
+    type PreloadEvents,
+    type PreloadResult,
+} from "./preload.js";
 
 type XhrListener = (event: ProgressEvent) => void;
 
@@ -26,6 +32,7 @@ type ControlledXhr = {
     response: any;
     responseType: XMLHttpRequestResponseType;
     readyState: number;
+    timeout: number;
     open: Mock;
     send: Mock;
     abort: Mock;
@@ -42,6 +49,7 @@ function mockControlledXHR() {
         response: any = "";
         responseType: XMLHttpRequestResponseType = "";
         readyState = 1;
+        timeout = 0;
         private listeners: Record<string, XhrListener[]> = {};
 
         constructor() {
@@ -67,7 +75,7 @@ function mockControlledXHR() {
         }
 
         trigger(type: string, event = new ProgressEvent(type)) {
-            if (["load", "error", "abort"].includes(type)) {
+            if (["load", "error", "abort", "timeout"].includes(type)) {
                 this.readyState = MockXHR.DONE;
             }
 
@@ -108,9 +116,9 @@ describe("Preload", () => {
         const manifest = [{ id: "json", path: "test.json" }];
 
         preload.addEventListener("complete", (data) => {
-            expect(data.failed_ids.length).toBe(0);
-            expect(data.loaded_ids.length).toBe(1);
-            expect(data.loaded_ids[0]).toBe("json");
+            expect(data.failedIds.length).toBe(0);
+            expect(data.loadedIds.length).toBe(1);
+            expect(data.loadedIds[0]).toBe("json");
 
             const json = preload.get("json");
             expect(json["ok"]).toBe(true);
@@ -171,8 +179,8 @@ describe("Preload", () => {
         const preload = new Preload();
 
         preload.addEventListener("complete", (data) => {
-            expect(data.loaded_ids).toEqual([]);
-            expect(data.failed_ids).toEqual(["image"]);
+            expect(data.loadedIds).toEqual([]);
+            expect(data.failedIds).toEqual(["image"]);
             expect(window.URL.revokeObjectURL).toHaveBeenCalledWith("asd");
         });
         preload.load("image", "test.png");
@@ -250,8 +258,8 @@ describe("Preload", () => {
         const preload = new Preload();
 
         preload.addEventListener("complete", (data) => {
-            expect(data.loaded_ids).toEqual([]);
-            expect(data.failed_ids).toEqual(["mp3"]);
+            expect(data.loadedIds).toEqual([]);
+            expect(data.failedIds).toEqual(["mp3"]);
             expect(window.URL.revokeObjectURL).toHaveBeenCalledWith("asd");
         });
         preload.load("mp3", "test.mp3");
@@ -295,8 +303,8 @@ describe("Preload", () => {
         expect(onFileLoad).toHaveBeenCalledTimes(1);
         expect(onComplete).toHaveBeenCalledTimes(1);
         expect(onComplete).toHaveBeenCalledWith({
-            failed_ids: [],
-            loaded_ids: ["mp3"],
+            failedIds: [],
+            loadedIds: ["mp3"],
         });
     });
 
@@ -321,7 +329,7 @@ describe("Preload", () => {
         preload.loadManifest(manifest);
     });
 
-    test("When an asset failed to load, its ID should be on the 'complete' event 'failed_ids' array.", () => {
+    test("When an asset failed to load, its ID should be on the 'complete' event 'failedIds' array.", () => {
         expect.assertions(2);
 
         const textContent = "test test";
@@ -332,8 +340,8 @@ describe("Preload", () => {
         const manifest = [{ id, path: "text.txt" }];
 
         preload.addEventListener("complete", (data) => {
-            expect(data.loaded_ids.length).toBe(0);
-            expect(data.failed_ids[0]).toBe(id);
+            expect(data.loadedIds.length).toBe(0);
+            expect(data.failedIds[0]).toBe(id);
         });
         preload.loadManifest(manifest);
     });
@@ -345,8 +353,8 @@ describe("Preload", () => {
         const preload = new Preload();
 
         preload.addEventListener("complete", (data) => {
-            expect(data.loaded_ids).toEqual([]);
-            expect(data.failed_ids).toEqual(["text"]);
+            expect(data.loadedIds).toEqual([]);
+            expect(data.failedIds).toEqual(["text"]);
         });
 
         preload.load("text", "text.txt");
@@ -363,7 +371,7 @@ describe("Preload", () => {
             events.push(`error ${data.id}`);
         });
         preload.addEventListener("complete", (data) => {
-            events.push(`complete ${data.failed_ids}`);
+            events.push(`complete ${data.failedIds}`);
         });
 
         preload.load("missing", "missing.txt");
@@ -463,8 +471,8 @@ describe("Preload", () => {
         const statuses = [204, 304, 0];
 
         preload.addEventListener("complete", (data) => {
-            expect(data.failed_ids).toEqual([]);
-            expect(data.loaded_ids).toEqual(["created", "cached", "local"]);
+            expect(data.failedIds).toEqual([]);
+            expect(data.loadedIds).toEqual(["created", "cached", "local"]);
         });
 
         preload.loadManifest([
@@ -495,8 +503,8 @@ describe("Preload", () => {
         request.trigger("load");
 
         expect(onComplete).toHaveBeenCalledWith({
-            failed_ids: ["json"],
-            loaded_ids: [],
+            failedIds: ["json"],
+            loadedIds: [],
         });
     });
 
@@ -569,8 +577,8 @@ describe("Preload", () => {
             expect(data.event).toBeInstanceOf(ProgressEvent);
         });
         expect(onComplete).toHaveBeenCalledWith({
-            failed_ids: ["missing", "json", "image", "audio", "offline"],
-            loaded_ids: [],
+            failedIds: ["missing", "json", "image", "audio", "offline"],
+            loadedIds: [],
         });
     });
 
@@ -578,7 +586,7 @@ describe("Preload", () => {
         mockXHR("test test");
 
         const preload = new Preload();
-        const completed: { failed_ids: string[]; loaded_ids: string[] }[] = [];
+        const completed: { failedIds: string[]; loadedIds: string[] }[] = [];
 
         preload.addEventListener("complete", (data) => {
             completed.push(data);
@@ -587,8 +595,8 @@ describe("Preload", () => {
         preload.load("second", "second.txt");
 
         expect(completed).toEqual([
-            { failed_ids: [], loaded_ids: ["first"] },
-            { failed_ids: [], loaded_ids: ["second"] },
+            { failedIds: [], loadedIds: ["first"] },
+            { failedIds: [], loadedIds: ["second"] },
         ]);
     });
 
@@ -602,7 +610,7 @@ describe("Preload", () => {
             progressValues.push(progress);
         });
         preload.addEventListener("complete", (data) => {
-            loaded.push(data.loaded_ids);
+            loaded.push(data.loadedIds);
 
             if (loaded.length === 1) {
                 preload.load("second", "second.txt");
@@ -636,8 +644,8 @@ describe("Preload", () => {
             expect(event.id).toBe("test");
         });
         preload.addEventListener("complete", (data) => {
-            expect(data.loaded_ids).toEqual([]);
-            expect(data.failed_ids).toEqual(["test"]);
+            expect(data.loadedIds).toEqual([]);
+            expect(data.failedIds).toEqual(["test"]);
         });
 
         preload.load("test", "test.txt");
@@ -728,8 +736,8 @@ describe("Preload", () => {
 
         await Promise.resolve();
         expect(onComplete).toHaveBeenCalledExactlyOnceWith({
-            failed_ids: [],
-            loaded_ids: [],
+            failedIds: [],
+            loadedIds: [],
         });
     });
 
@@ -748,8 +756,8 @@ describe("Preload", () => {
         requests[0].trigger("load");
         await Promise.resolve();
         expect(onComplete).toHaveBeenCalledExactlyOnceWith({
-            failed_ids: [],
-            loaded_ids: ["file"],
+            failedIds: [],
+            loadedIds: ["file"],
         });
     });
 
@@ -767,8 +775,8 @@ describe("Preload", () => {
         requests[0].response = "text";
         requests[0].trigger("load");
         expect(onComplete).toHaveBeenCalledExactlyOnceWith({
-            failed_ids: [],
-            loaded_ids: ["file"],
+            failedIds: [],
+            loadedIds: ["file"],
         });
     });
 
@@ -806,8 +814,8 @@ describe("Preload", () => {
         next.trigger("load");
 
         expect(onComplete).toHaveBeenCalledExactlyOnceWith({
-            failed_ids: [],
-            loaded_ids: ["next"],
+            failedIds: [],
+            loadedIds: ["next"],
         });
     });
 
@@ -843,8 +851,8 @@ describe("Preload", () => {
         ]);
 
         expect(onComplete).toHaveBeenCalledExactlyOnceWith({
-            failed_ids: [],
-            loaded_ids: ["first", "second"],
+            failedIds: [],
+            loadedIds: ["first", "second"],
         });
     });
 
@@ -893,8 +901,8 @@ describe("Preload", () => {
         expect(window.URL.createObjectURL).toHaveBeenCalledWith(blob);
         expect(preload.get("wav")).toBeInstanceOf(window.Audio);
         expect(onComplete).toHaveBeenCalledWith({
-            failed_ids: [],
-            loaded_ids: ["wav"],
+            failedIds: [],
+            loadedIds: ["wav"],
         });
     });
 
@@ -956,16 +964,16 @@ describe("Preload", () => {
             requests[1].trigger("load");
 
             await expect(first).resolves.toEqual({
-                loaded_ids: ["a"],
-                failed_ids: ["b"],
+                loadedIds: ["a"],
+                failedIds: ["b"],
             });
             await expect(second).resolves.toEqual({
-                loaded_ids: ["c"],
-                failed_ids: [],
+                loadedIds: ["c"],
+                failedIds: [],
             });
             expect(onComplete).toHaveBeenCalledExactlyOnceWith({
-                loaded_ids: ["a", "c"],
-                failed_ids: ["b"],
+                loadedIds: ["a", "c"],
+                failedIds: ["b"],
             });
         });
 
@@ -973,8 +981,8 @@ describe("Preload", () => {
             const preload = new Preload();
 
             await expect(preload.loadManifest([])).resolves.toEqual({
-                loaded_ids: [],
-                failed_ids: [],
+                loadedIds: [],
+                failedIds: [],
             });
         });
 
@@ -1008,8 +1016,8 @@ describe("Preload", () => {
                 event: expect.any(ProgressEvent),
             });
             expect(onComplete).toHaveBeenCalledExactlyOnceWith({
-                loaded_ids: ["loaded"],
-                failed_ids: ["cancelled"],
+                loadedIds: ["loaded"],
+                failedIds: ["cancelled"],
             });
 
             // what was loaded before is kept
@@ -1111,8 +1119,8 @@ describe("Preload", () => {
             });
             requests[0].trigger("load");
             await expect(loading).resolves.toEqual({
-                loaded_ids: ["file"],
-                failed_ids: [],
+                loadedIds: ["file"],
+                failedIds: [],
             });
             expect(stopListening).toHaveBeenCalledTimes(1);
 
@@ -1192,6 +1200,555 @@ describe("Preload", () => {
             expect(window.URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith(
                 "asd"
             );
+        });
+    });
+
+    describe("the old names (deprecated)", () => {
+        test("A result has the lists under the old names as well ('failed_ids' and 'loaded_ids'), the same arrays, which aren't enumerable (it's shown, compared, and serialized with the new ones).", async () => {
+            const requests = mockControlledXHR();
+            const preload = new Preload();
+            const completed: PreloadResult[] = [];
+            preload.addEventListener("complete", (data) => {
+                completed.push(data);
+            });
+
+            const loading = preload.loadManifest([
+                { id: "loaded", path: "loaded.txt" },
+                { id: "failed", path: "failed.txt" },
+            ]);
+            requests[0].trigger("load");
+            requests[1].trigger("error");
+            const result = await loading;
+
+            for (const data of [result, completed[0]]) {
+                expect(data.failed_ids).toBe(data.failedIds);
+                expect(data.loaded_ids).toBe(data.loadedIds);
+                expect(data.failed_ids).toEqual(["failed"]);
+                expect(data.loaded_ids).toEqual(["loaded"]);
+                expect(Object.keys(data)).toEqual(["failedIds", "loadedIds"]);
+                expect(JSON.parse(JSON.stringify(data))).toEqual({
+                    failedIds: ["failed"],
+                    loadedIds: ["loaded"],
+                });
+
+                // destructuring them still works
+                const { failed_ids, loaded_ids } = data;
+                expect([failed_ids, loaded_ids]).toEqual([
+                    ["failed"],
+                    ["loaded"],
+                ]);
+            }
+        });
+
+        test("The old names of the audio types ('audio_ogg' and 'audio_mp3') load the audio like the new ones ('audioOgg' and 'audioMp3').", () => {
+            const requests = mockControlledXHR();
+            mockURL();
+            mockAudio();
+            const preload = new Preload();
+            const types = [
+                "audioOgg",
+                "audio_ogg",
+                "audioMp3",
+                "audio_mp3",
+            ] as const;
+
+            types.forEach((type) =>
+                preload.load(type, "sound-without-extension", { type })
+            );
+            requests.forEach((request) => {
+                request.response = new ArrayBuffer(1);
+                request.trigger("load");
+            });
+
+            expect(requests.map((request) => request.responseType)).toEqual(
+                types.map(() => "arraybuffer")
+            );
+            expect(
+                vi
+                    .mocked(window.URL.createObjectURL)
+                    .mock.calls.map(([blob]) => (blob as Blob).type)
+            ).toEqual(["audio/ogg", "audio/ogg", "audio/mpeg", "audio/mpeg"]);
+            types.forEach((type) => {
+                expect(preload.getAudio(type)).toBeInstanceOf(window.Audio);
+            });
+        });
+    });
+
+    describe("typed getters", () => {
+        /**
+         * Load a file of each kind (an image, an audio, a text, and a json file).
+         */
+        async function loadAll(preload: Preload) {
+            const requests = mockControlledXHR();
+            mockURL();
+            mockImage();
+            mockAudio();
+
+            const loading = preload.loadManifest([
+                { id: "image", path: "image.png" },
+                { id: "audio", path: "sound.mp3" },
+                { id: "text", path: "text.txt" },
+                { id: "json", path: "data.json" },
+                { id: "null json", path: "null.json" },
+                { id: "string json", path: "string.json" },
+                { id: "svg markup", path: "image.svg", type: "text" },
+            ]);
+            const responses = [
+                new Blob(),
+                new ArrayBuffer(1),
+                "some text",
+                '{ "level": 1 }',
+                "null",
+                '"a string"',
+                "<svg></svg>",
+            ];
+
+            requests.forEach((request, index) => {
+                request.response = responses[index];
+                request.trigger("load");
+            });
+
+            await expect(loading).resolves.toMatchObject({ failedIds: [] });
+        }
+
+        test("'getImage', 'getAudio', 'getText', and 'getJson' get a file of that type, and are 'undefined' for a file of another type (or no file).", async () => {
+            const preload = new Preload();
+            await loadAll(preload);
+
+            expect(preload.getImage("image")).toBeInstanceOf(window.Image);
+            expect(preload.getAudio("audio")).toBeInstanceOf(window.Audio);
+            expect(preload.getText("text")).toBe("some text");
+            expect(preload.getJson("json")).toEqual({ level: 1 });
+
+            // what the file is, not what the value looks like
+            expect(preload.getJson("null json")).toBeNull();
+            expect(preload.getJson("string json")).toBe("a string");
+            expect(preload.getText("string json")).toBeUndefined();
+            expect(preload.getText("svg markup")).toBe("<svg></svg>");
+            expect(preload.getImage("svg markup")).toBeUndefined();
+
+            for (const id of ["audio", "text", "json", "missing"]) {
+                expect(preload.getImage(id)).toBeUndefined();
+            }
+            for (const id of ["image", "text", "json", "missing"]) {
+                expect(preload.getAudio(id)).toBeUndefined();
+            }
+            for (const id of ["image", "audio", "json", "missing"]) {
+                expect(preload.getText(id)).toBeUndefined();
+            }
+            for (const id of ["image", "audio", "text", "missing"]) {
+                expect(preload.getJson(id)).toBeUndefined();
+            }
+
+            // and not once it's unloaded
+            preload.unload("image");
+            expect(preload.getImage("image")).toBeUndefined();
+        });
+
+        test("'requireImage', 'requireAudio', 'requireText', and 'requireJson' get a file of that type, or throw an error that names the id.", async () => {
+            const preload = new Preload();
+            await loadAll(preload);
+
+            expect(preload.requireImage("image")).toBeInstanceOf(window.Image);
+            expect(preload.requireAudio("audio")).toBeInstanceOf(window.Audio);
+            expect(preload.requireText("text")).toBe("some text");
+            expect(preload.requireJson("json")).toEqual({ level: 1 });
+            expect(preload.requireJson("null json")).toBeNull();
+
+            expect(() => preload.requireImage("ship")).toThrow(
+                "Preload: there's no image loaded with the id 'ship'."
+            );
+            expect(() => preload.requireImage("text")).toThrow(
+                "Preload: there's no image loaded with the id 'text'."
+            );
+            expect(() => preload.requireAudio("image")).toThrow(
+                "Preload: there's no audio file loaded with the id 'image'."
+            );
+            expect(() => preload.requireText("json")).toThrow(
+                "Preload: there's no text file loaded with the id 'json'."
+            );
+            expect(() => preload.requireJson("text")).toThrow(
+                "Preload: there's no json file loaded with the id 'text'."
+            );
+        });
+
+        test("The static getters get the files that were loaded with 'saveGlobal'.", async () => {
+            const preload = new Preload({ saveGlobal: true });
+            await loadAll(preload);
+
+            expect(Preload.getImage("image")).toBeInstanceOf(window.Image);
+            expect(Preload.getAudio("audio")).toBeInstanceOf(window.Audio);
+            expect(Preload.getText("text")).toBe("some text");
+            expect(Preload.getJson("json")).toEqual({ level: 1 });
+            expect(Preload.requireImage("image")).toBeInstanceOf(window.Image);
+            expect(Preload.requireAudio("audio")).toBeInstanceOf(window.Audio);
+            expect(Preload.requireText("text")).toBe("some text");
+            expect(Preload.requireJson("json")).toEqual({ level: 1 });
+
+            expect(Preload.getImage("text")).toBeUndefined();
+            expect(() => Preload.requireJson("missing")).toThrow(
+                "Preload: there's no json file loaded with the id 'missing'."
+            );
+
+            // the same files as the object's
+            expect(preload.getText("text")).toBe("some text");
+
+            for (const id of ["image", "audio", "text", "json"]) {
+                preload.unload(id);
+            }
+            expect(Preload.getText("text")).toBeUndefined();
+        });
+
+        test("The getters are typed.", () => {
+            const preload = new Preload();
+
+            expectTypeOf(preload.getImage("a")).toEqualTypeOf<
+                HTMLImageElement | undefined
+            >();
+            expectTypeOf(preload.getAudio("a")).toEqualTypeOf<
+                HTMLAudioElement | undefined
+            >();
+            expectTypeOf(preload.getText("a")).toEqualTypeOf<
+                string | undefined
+            >();
+            expectTypeOf(preload.getJson("a")).toEqualTypeOf<unknown>();
+            expectTypeOf(preload.getJson<{ level: number }>("a")).toEqualTypeOf<
+                { level: number } | undefined
+            >();
+            expectTypeOf(
+                preload.requireImage
+            ).returns.toEqualTypeOf<HTMLImageElement>();
+            expectTypeOf(
+                preload.requireAudio
+            ).returns.toEqualTypeOf<HTMLAudioElement>();
+            expectTypeOf(preload.requireText).returns.toEqualTypeOf<string>();
+            expectTypeOf(
+                preload.requireJson<{ level: number }>
+            ).returns.toEqualTypeOf<{ level: number }>();
+            expectTypeOf(Preload.getAudio<AudioBuffer>).returns.toEqualTypeOf<
+                AudioBuffer | undefined
+            >();
+
+            // the audio is what 'decodeAudio' gives
+            const decoded = new Preload({
+                decodeAudio: (data) =>
+                    Promise.resolve({ length: data.byteLength }),
+            });
+            expectTypeOf(decoded.getAudio("a")).toEqualTypeOf<
+                { length: number } | undefined
+            >();
+            expectTypeOf(decoded.requireAudio).returns.toEqualTypeOf<{
+                length: number;
+            }>();
+        });
+    });
+
+    describe("rejectOnError", () => {
+        test("Rejects with a 'PreloadError' when a file that isn't optional failed, once all the files are done (with the ids of those files, and the result).", async () => {
+            const requests = mockControlledXHR();
+            const preload = new Preload();
+            const onComplete = vi.fn();
+            preload.addEventListener("complete", onComplete);
+
+            const loading = preload.loadManifest(
+                [
+                    { id: "ship", path: "ship.txt" },
+                    { id: "map", path: "map.txt" },
+                    { id: "music", path: "music.txt", optional: true },
+                    { id: "level", path: "level.txt" },
+                ],
+                { rejectOnError: true }
+            );
+            let settled = false;
+            loading.catch(() => {}).finally(() => (settled = true));
+
+            requests[0].trigger("error");
+            requests[1].status = 404;
+            requests[1].trigger("load");
+            requests[2].trigger("error");
+            await Promise.resolve();
+            expect(settled).toBe(false);
+
+            requests[3].trigger("load");
+            const error = await loading.catch((error) => error);
+
+            expect(error).toBeInstanceOf(PreloadError);
+            expect(error.name).toBe("PreloadError");
+            expect(error.message).toBe("Preload: couldn't load 'ship', 'map'.");
+            expect(error.failedIds).toEqual(["ship", "map"]);
+            expect(error.result).toEqual({
+                failedIds: ["ship", "map", "music"],
+                loadedIds: ["level"],
+            });
+
+            // the events are the same
+            expect(onComplete).toHaveBeenCalledExactlyOnceWith({
+                failedIds: ["ship", "map", "music"],
+                loadedIds: ["level"],
+            });
+            expect(preload.getText("level")).toBe("");
+        });
+
+        test("Resolves when only optional files failed, and when no file failed.", async () => {
+            const requests = mockControlledXHR();
+            const preload = new Preload();
+
+            const loading = preload.loadManifest(
+                [
+                    { id: "ship", path: "ship.txt" },
+                    { id: "music", path: "music.txt", optional: true },
+                ],
+                { rejectOnError: true }
+            );
+            requests[0].trigger("load");
+            requests[1].trigger("error");
+
+            await expect(loading).resolves.toEqual({
+                failedIds: ["music"],
+                loadedIds: ["ship"],
+            });
+
+            const all = preload.load("ship", "ship.txt", {
+                rejectOnError: true,
+            });
+            requests[2].trigger("load");
+            await expect(all).resolves.toEqual({
+                failedIds: [],
+                loadedIds: ["ship"],
+            });
+        });
+
+        test("'load()' rejects as well, and without the option the files that failed are in the result (it resolves).", async () => {
+            const requests = mockControlledXHR();
+            const preload = new Preload();
+
+            const strict = preload.load("ship", "ship.txt", {
+                rejectOnError: true,
+            });
+            const lenient = preload.load("map", "map.txt");
+            requests.forEach((request) => request.trigger("error"));
+
+            await expect(strict).rejects.toThrow(PreloadError);
+            await expect(strict).rejects.toMatchObject({
+                failedIds: ["ship"],
+            });
+            await expect(lenient).resolves.toEqual({
+                failedIds: ["map"],
+                loadedIds: [],
+            });
+        });
+
+        test("Aborting still rejects with the signal's reason (not a 'PreloadError').", async () => {
+            mockControlledXHR();
+            const preload = new Preload();
+            const controller = new AbortController();
+            const reason = new Error("stop");
+
+            const loading = preload.load("ship", "ship.txt", {
+                rejectOnError: true,
+                signal: controller.signal,
+            });
+            controller.abort(reason);
+
+            await expect(loading).rejects.toBe(reason);
+        });
+    });
+
+    describe("timeout", () => {
+        test("A file that takes longer than the 'timeout' fails, with an 'error' event that has a 'TimeoutError'.", async () => {
+            const requests = mockControlledXHR();
+            const preload = new Preload({ timeout: 5000 });
+            const errors: PreloadEvents["error"][] = [];
+            preload.addEventListener("error", (data) => errors.push(data));
+
+            const loading = preload.load("slow", "slow.txt");
+            expect(requests[0].timeout).toBe(5000);
+
+            // what the browser does when the time runs out
+            requests[0].status = 0;
+            requests[0].trigger("timeout");
+
+            await expect(loading).resolves.toEqual({
+                failedIds: ["slow"],
+                loadedIds: [],
+            });
+            expect(errors).toHaveLength(1);
+            expect(errors[0].status).toBe(0);
+            expect(errors[0].event.type).toBe("timeout");
+            expect(errors[0].error).toBeInstanceOf(TimeoutError);
+            expect(errors[0].error?.message).toBe(
+                "Preload: the file 'slow' took longer than 5000 milliseconds to load."
+            );
+        });
+
+        test("There's no limit by default, or with a 'timeout' that isn't a positive number (or is longer than a request can wait, about 49.7 days).", () => {
+            const requests = mockControlledXHR();
+            const timeouts = [undefined, 0, -1, NaN, Infinity, 2 ** 32];
+
+            timeouts.forEach((timeout) => {
+                new Preload({ timeout }).load("file", "file.txt");
+            });
+
+            expect(requests.map((request) => request.timeout)).toEqual(
+                timeouts.map(() => 0)
+            );
+        });
+
+        test("A fraction of a millisecond is rounded up (so it isn't '0', which is no limit).", () => {
+            const requests = mockControlledXHR();
+
+            new Preload({ timeout: 0.5 }).load("file", "file.txt");
+            new Preload({ timeout: 1500.2 }).load("file", "file.txt");
+
+            expect(requests.map((request) => request.timeout)).toEqual([
+                1, 1501,
+            ]);
+        });
+    });
+
+    describe("decodeAudio", () => {
+        test("Decodes the audio files (fetched as an 'ArrayBuffer', for every audio type), and what it gives is the loaded file.", async () => {
+            const requests = mockControlledXHR();
+            mockURL();
+            const audioConstructor = vi.fn();
+            window.Audio = audioConstructor as any;
+
+            const decodeAudio = vi.fn(async (data: ArrayBuffer) => ({
+                decoded: data.byteLength,
+            }));
+            const preload = new Preload({ decodeAudio });
+            const onFileLoad = vi.fn();
+            preload.addEventListener("fileload", onFileLoad);
+
+            const loading = preload.loadManifest([
+                { id: "ogg", path: "sound.ogg" },
+                { id: "mp3", path: "sound.mp3" },
+                { id: "wav", path: "sound.wav" },
+            ]);
+            expect(requests.map((request) => request.responseType)).toEqual([
+                "arraybuffer",
+                "arraybuffer",
+                "arraybuffer",
+            ]);
+
+            const buffers = [1, 2, 3].map((size) => new ArrayBuffer(size));
+            requests.forEach((request, index) => {
+                request.response = buffers[index];
+                request.trigger("load");
+            });
+
+            await expect(loading).resolves.toEqual({
+                failedIds: [],
+                loadedIds: ["ogg", "mp3", "wav"],
+            });
+            expect(decodeAudio.mock.calls).toEqual(
+                buffers.map((buffer) => [buffer])
+            );
+            expect(preload.getAudio("ogg")).toEqual({ decoded: 1 });
+            expect(preload.requireAudio("wav")).toEqual({ decoded: 3 });
+            expect(onFileLoad).toHaveBeenCalledWith({
+                id: "mp3",
+                data: { decoded: 2 },
+            });
+
+            // no '<audio>' element, or object url
+            expect(audioConstructor).not.toHaveBeenCalled();
+            expect(window.URL.createObjectURL).not.toHaveBeenCalled();
+        });
+
+        test("Doesn't decode the other files.", async () => {
+            const requests = mockControlledXHR();
+            const decodeAudio = vi.fn();
+            const preload = new Preload({ decodeAudio });
+
+            const loading = preload.loadManifest([
+                { id: "text", path: "text.txt" },
+                { id: "json", path: "data.json" },
+            ]);
+            expect(requests.map((request) => request.responseType)).toEqual([
+                "text",
+                "text",
+            ]);
+            requests[0].response = "text";
+            requests[1].response = "{}";
+            requests.forEach((request) => request.trigger("load"));
+
+            await loading;
+            expect(decodeAudio).not.toHaveBeenCalled();
+            expect(preload.getText("text")).toBe("text");
+        });
+
+        test("A decoding that fails fails the file, with the reason in the 'error' event (a promise that rejects, a function that throws, or a reason that isn't an error).", async () => {
+            const requests = mockControlledXHR();
+            const encodingError = new DOMException(
+                "Unable to decode audio data",
+                "EncodingError"
+            );
+            const thrown = new TypeError("not audio");
+            const decoders = [
+                () => Promise.reject(encodingError),
+                () => {
+                    throw thrown;
+                },
+                () => Promise.reject(null), // like old browsers did
+            ];
+            const errors: (Error | undefined)[] = [];
+
+            for (const [index, decodeAudio] of decoders.entries()) {
+                const preload = new Preload({ decodeAudio });
+                preload.addEventListener("error", (data) =>
+                    errors.push(data.error)
+                );
+
+                const loading = preload.load("sound", "sound.mp3");
+                requests[index].response = new ArrayBuffer(1);
+                requests[index].trigger("load");
+
+                await expect(loading).resolves.toEqual({
+                    failedIds: ["sound"],
+                    loadedIds: [],
+                });
+                expect(preload.getAudio("sound")).toBeUndefined();
+            }
+
+            expect(errors[0]).toBe(encodingError);
+            expect(errors[1]).toBe(thrown);
+            expect(errors[2]).toBeInstanceOf(Error);
+            expect(errors[2]?.message).toBe("The audio couldn't be decoded.");
+            expect(errors[2]?.cause).toBeNull();
+        });
+
+        test("A file that is cancelled while it's being decoded isn't kept once it's decoded.", async () => {
+            const requests = mockControlledXHR();
+            let finishDecoding!: (audio: string) => void;
+            const preload = new Preload({
+                decodeAudio: () =>
+                    new Promise<string>((resolve) => {
+                        finishDecoding = resolve;
+                    }),
+            });
+            const controller = new AbortController();
+            const onAbort = vi.fn();
+            const onFileLoad = vi.fn();
+            preload.addEventListener("abort", onAbort);
+            preload.addEventListener("fileload", onFileLoad);
+
+            const loading = preload.load("sound", "sound.mp3", {
+                signal: controller.signal,
+            });
+            requests[0].response = new ArrayBuffer(1);
+            requests[0].trigger("load");
+
+            controller.abort();
+            finishDecoding("decoded");
+
+            await expect(loading).rejects.toThrow(
+                expect.objectContaining({ name: "AbortError" })
+            );
+            await Promise.resolve();
+            expect(onAbort).toHaveBeenCalledTimes(1);
+            expect(onFileLoad).not.toHaveBeenCalled();
+            expect(preload.getAudio("sound")).toBeUndefined();
         });
     });
 

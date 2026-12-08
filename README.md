@@ -168,13 +168,24 @@ preload.addEventListener("progress", (progress) => {
 const manifest = [
     { id: "hero", path: "images/hero.png" },
     { id: "level1", path: "levels/1.json" },
+    { id: "music", path: "sounds/music.ogg", optional: true },
 ];
-const { failed_ids } = await preload.loadManifest(manifest);
+// rejects when a file that isn't optional couldn't be loaded
+await preload.loadManifest(manifest, { rejectOnError: true });
 
-const hero = preload.get<HTMLImageElement>("hero");
+const hero = preload.requireImage("hero"); // an HTMLImageElement
+const level = preload.requireJson<LevelData>("level1");
+const music = preload.getAudio("music"); // undefined if it couldn't be loaded
 
 // leaving the level, the files can be unloaded (an audio's object url is revoked as well)
 preload.unload("level1");
+
+// decode the sounds for Web Audio instead (an AudioBuffer each), and give up on a file after 10 seconds
+const context = new AudioContext();
+const sounds = new Preload({
+    decodeAudio: (data) => context.decodeAudioData(data),
+    timeout: 10_000,
+});
 ```
 
 ```ts

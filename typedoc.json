@@ -4,7 +4,7 @@
     "out": "docs",
     "name": "Utilities",
     "readme": "README.md",
-    "intentionallyNotExported": ["FileInfo", "EventsOf", "DispatchArgs"],
+    "intentionallyNotExported": ["EventsOf", "DispatchArgs"],
     "navigationLinks": {
         "Playground": "https://noobiept.github.io/utilities/playground/",
         "GitHub": "https://github.com/noobiept/utilities"

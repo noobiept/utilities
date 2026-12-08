@@ -1,3 +1,4 @@
+import { TimeoutError } from "../async/async.js";
 import { onAbort } from "../async/on_abort.js";
 import { EventDispatcher } from "../event_dispatcher/event_dispatcher.js";
 import { isBoolean } from "../is_type/is_type.js";
@@ -6,6 +7,8 @@ export interface ManifestFile {
     id: string;
     path: string;
     type?: FileInfoType; // if not specified it tries to guess from the file extension
+    /** The file can fail without failing the promise, with the `rejectOnError` option (like a game's music, which it can run without). */
+    optional?: boolean;
 }
 
 export type ManifestData = ManifestFile[];
@@ -14,7 +17,13 @@ export type ManifestData = ManifestFile[];
  * The files of a `load()`/`loadManifest()` call (or of every file that was loading, for the `complete` event) that were loaded, and the ones that failed.
  */
 export interface PreloadResult {
+    /** The ids of the files that failed. */
+    failedIds: string[];
+    /** The ids of the files that were loaded. */
+    loadedIds: string[];
+    /** @deprecated Use `failedIds`, it's the same list (this one is removed in v10). */
     failed_ids: string[];
+    /** @deprecated Use `loadedIds`, it's the same list (this one is removed in v10). */
     loaded_ids: string[];
 }
 
@@ -26,8 +35,8 @@ export interface PreloadEvents {
     error: {
         id: string;
         event: ProgressEvent;
-        status: number; // 0 for a network error
-        error?: Error; // why a file that was received couldn't be used (parsed/decoded)
+        status: number; // 0 for a network error, or a file that took longer than the 'timeout'
+        error?: Error; // why a file that was received couldn't be used (parsed/decoded), or a 'TimeoutError' when it took longer than the 'timeout'
     };
     abort: { id: string; event: ProgressEvent };
     progress: number; // from 0 to 100
@@ -39,15 +48,58 @@ export type PreloadEvent = keyof PreloadEvents;
 export interface LoadOptions {
     /** Cancels the files that are still loading (they count as failed, with an `abort` event), and the promise rejects with the signal's reason. */
     signal?: AbortSignal;
+    /** Rejects with a `PreloadError` when a file that isn't `optional` failed (once all the files are done), instead of resolving with it in `failedIds`. So awaiting it is enough to know that the files are there. */
+    rejectOnError?: boolean;
 }
 
 export interface LoadFileOptions extends LoadOptions {
     type?: FileInfoType; // if not specified it tries to guess from the file extension
 }
 
+/**
+ * The type of a file, which says how it's loaded (see `Preload`): `"image"`, `"json"`, `"text"`, or one of the audio types (`"audioOgg"`, `"audioMp3"`, or `"audio"`).
+ * `"audio_ogg"` and `"audio_mp3"` are the old names of `"audioOgg"` and `"audioMp3"` (deprecated, they're no longer accepted in v10).
+ */
+export type FileInfoType =
+    | "image"
+    | "json"
+    | "text"
+    | "audioOgg"
+    | "audioMp3"
+    | "audio"
+    | "audio_ogg"
+    | "audio_mp3";
+
+/**
+ * What a loaded file is, which the typed getters check (`getImage()`, ...).
+ */
+type FileKind = "image" | "json" | "text" | "audio";
+
+interface FileTypeInfo {
+    kind: FileKind;
+    extensions: readonly string[];
+    responseType: XMLHttpRequestResponseType;
+    mimeType?: string; // the type of an audio file (for its '<audio>' element), instead of the one the server sent
+}
+
+const OGG: FileTypeInfo = {
+    kind: "audio",
+    extensions: ["ogg", "oga", "opus"],
+    responseType: "arraybuffer",
+    mimeType: "audio/ogg",
+};
+
+const MP3: FileTypeInfo = {
+    kind: "audio",
+    extensions: ["mp3"],
+    responseType: "arraybuffer",
+    mimeType: "audio/mpeg",
+};
+
 // supported file types
-const FileInfo = {
+const FileInfo: Record<FileInfoType, FileTypeInfo> = {
     image: {
+        kind: "image",
         extensions: [
             "png",
             "jpg",
@@ -62,36 +114,59 @@ const FileInfo = {
         responseType: "blob",
     },
     json: {
+        kind: "json",
         extensions: ["json"],
         responseType: "text", // parsed by us, with the 'json' response type an invalid file comes back as 'null' (the same as a valid file with just 'null')
     },
     text: {
+        kind: "text",
         extensions: ["txt"],
         responseType: "text",
     },
-    audio_ogg: {
-        extensions: ["ogg", "oga", "opus"],
-        responseType: "arraybuffer",
-    },
-    audio_mp3: {
-        extensions: ["mp3"],
-        responseType: "arraybuffer",
-    },
+    audioOgg: OGG,
+    audioMp3: MP3,
     // the other audio formats, with the type the server sends
     audio: {
+        kind: "audio",
         extensions: ["wav", "m4a", "aac", "flac", "weba"],
         responseType: "blob",
     },
-} as const;
+    // the old names of 'audioOgg' and 'audioMp3' (deprecated), which aren't guessed from the extension
+    audio_ogg: { ...OGG, extensions: [] },
+    audio_mp3: { ...MP3, extensions: [] },
+};
 
-export type FileInfoType = keyof typeof FileInfo;
+// how an error names what is missing, for each kind of file
+const KIND_NAMES: Record<FileKind, string> = {
+    image: "image",
+    json: "json file",
+    text: "text file",
+    audio: "audio file",
+};
 
-export interface PreloadArgs {
+/**
+ * A loaded file, and what it is.
+ */
+interface LoadedFile {
+    kind: FileKind;
+    data: any;
+}
+
+export interface PreloadArgs<Audio = HTMLAudioElement> {
     saveGlobal?: boolean; // save to global 'data' object, or to this object's 'data'
+    /** How long a file can take to load, in milliseconds (no limit by default). One that takes longer fails, with an `error` event that has a `TimeoutError`. */
+    timeout?: number;
+    /**
+     * Decodes the audio files, instead of loading them in an `<audio>` element: it gets the file's data, and what it returns (or what the promise it returns resolves with) is the loaded file.
+     * A decoding that fails (a promise that rejects, or a function that throws) fails the file, with the reason in the `error` event.
+     *
+     * For Web Audio, `(data) => context.decodeAudioData(data)` gives an `AudioBuffer` for each audio file.
+     */
+    decodeAudio?: (data: ArrayBuffer) => PromiseLike<Audio> | Audio;
 }
 
 // the files loaded with 'saveGlobal', by their id
-const DATA = new Map<string, any>();
+const DATA = new Map<string, LoadedFile>();
 
 // the object url that each audio element plays from (revoked when the audio is unloaded)
 const AUDIO_URLS = new WeakMap<object, string>();
@@ -108,16 +183,93 @@ function getType(file: string): FileInfoType {
     const extension = fileName.split(".").pop()?.toLowerCase();
 
     if (extension) {
-        const type = Object.entries(FileInfo).find(([_, value]) =>
-            (value.extensions as unknown as string[]).includes(extension)
+        const type = (Object.keys(FileInfo) as FileInfoType[]).find((name) =>
+            FileInfo[name].extensions.includes(extension)
         );
 
         if (type) {
-            return type[0] as FileInfoType;
+            return type;
         }
     }
 
     return "text"; // default to type 'text'
+}
+
+/**
+ * A result, with the lists under their old names as well (not enumerable, so the result is shown, compared, and serialized with the new ones).
+ */
+function createResult(
+    failedIds: string[] = [],
+    loadedIds: string[] = []
+): PreloadResult {
+    return Object.defineProperties(
+        { failedIds, loadedIds },
+        {
+            failed_ids: {
+                value: failedIds,
+                writable: true,
+                configurable: true,
+            },
+            loaded_ids: {
+                value: loadedIds,
+                writable: true,
+                configurable: true,
+            },
+        }
+    ) as PreloadResult;
+}
+
+/**
+ * The data of a loaded file, when it's of that kind (`undefined` otherwise, or when there's none).
+ */
+function fileOfKind(
+    store: Map<string, LoadedFile>,
+    id: string,
+    kind: FileKind
+) {
+    const file = store.get(id);
+
+    return file?.kind === kind ? file.data : undefined;
+}
+
+/**
+ * The data of a loaded file of that kind.
+ *
+ * @throws An error that names the id, when there's none.
+ */
+function requireFile(
+    store: Map<string, LoadedFile>,
+    id: string,
+    kind: FileKind
+) {
+    const file = store.get(id);
+
+    if (file?.kind !== kind) {
+        throw new Error(
+            `Preload: there's no ${KIND_NAMES[kind]} loaded with the id '${id}'.`
+        );
+    }
+
+    return file.data;
+}
+
+/**
+ * The error that `load()`/`loadManifest()` reject with when a file that isn't `optional` failed, with the `rejectOnError` option.
+ */
+export class PreloadError extends Error {
+    /** The ids of the files that failed, and aren't optional. */
+    readonly failedIds: string[];
+    /** The files of the call that were loaded, and the ones that failed (optional or not). */
+    readonly result: PreloadResult;
+
+    constructor(failedIds: string[], result: PreloadResult) {
+        super(
+            `Preload: couldn't load ${failedIds.map((id) => `'${id}'`).join(", ")}.`
+        );
+        this.name = "PreloadError";
+        this.failedIds = failedIds;
+        this.result = result;
+    }
 }
 
 /**
@@ -142,34 +294,64 @@ interface FileLoad {
  *             { id: 'the_id', path: 'path_to_file.png' },          // try to determine the type from the extension
  *             { id: 'other', path: 'other_path', type: 'json' }    // or just specify it directly
  *         ];
- *     const { failed_ids } = await preload.loadManifest( manifest );
- *     const image = preload.get( 'the_id' );
+ *     const { failedIds } = await preload.loadManifest( manifest );
+ *     const image = preload.getImage( 'the_id' );
  *
  * `load()` and `loadManifest()` return a promise that resolves once their files are done, with the ids that were loaded and the ones that failed (it doesn't reject when a file fails).
+ * With the `rejectOnError` option, it rejects with a `PreloadError` when a file that isn't `optional` failed instead, so awaiting it is enough to know that the files are there:
+ *
+ *     try {
+ *         await preload.loadManifest( [
+ *             { id: 'ship', path: 'ship.png' },
+ *             { id: 'music', path: 'music.ogg', optional: true }, // the game can run without it
+ *         ], { rejectOnError: true } );
+ *     } catch ( error ) {
+ *         // 'error.failedIds' has the files that failed (and aren't optional)
+ *     }
+ *
+ *     const ship = preload.requireImage( 'ship' );
+ *     const music = preload.getAudio( 'music' ); // 'undefined' when it failed
+ *
  * They can be cancelled with an `AbortSignal`:
  *
  *     const controller = new AbortController();
  *     preload.loadManifest( manifest, { signal: controller.signal } );
  *     controller.abort(); // the files still loading count as failed, and the promise rejects with the signal's reason
  *
+ * The loaded files are typed with `getImage()`, `getAudio()`, `getText()`, and `getJson()`, which are `undefined` when there's no file of that type with the id.
+ * For the files that can't be missing, `requireImage()`, `requireAudio()`, `requireText()`, and `requireJson()` throw an error that names the id instead.
+ * `get()` returns any file.
+ *
  * File types (from the extension, unless the `type` is given, anything else is loaded as `text`):
  *
  * - `image` (png, jpg, jpeg, gif, webp, avif, svg, bmp, ico) -- an `HTMLImageElement`
  * - `json` (json) -- the parsed value
  * - `text` (txt) -- a string
- * - `audio_ogg` (ogg, oga, opus), `audio_mp3` (mp3), and `audio` (wav, m4a, aac, flac, weba) -- an `HTMLAudioElement`
+ * - `audioOgg` (ogg, oga, opus), `audioMp3` (mp3), and `audio` (wav, m4a, aac, flac, weba) -- an `HTMLAudioElement`, or what the `decodeAudio` option gives
+ *
+ * To play the audio with Web Audio, decode it with the `decodeAudio` option:
+ *
+ *     const context = new AudioContext();
+ *     const preload = new Preload({ decodeAudio: (data) => context.decodeAudioData(data) });
+ *
+ *     await preload.load( 'music', 'music.ogg' );
+ *     const music = preload.getAudio( 'music' ); // an 'AudioBuffer'
  *
  * Events (see `PreloadEvents` for the data they send):
  *
  * - `complete` -- every file that was loading is done (from all the calls that were loading at the same time), also for an empty manifest, right after the call
- * - `error` -- a file failed to load: a network error where the `status` is 0, an HTTP error status, or a file that couldn't be parsed/decoded with the reason in `error`
+ * - `error` -- a file failed to load: a network error where the `status` is 0, an HTTP error status, a file that couldn't be parsed/decoded with the reason in `error`, or a file that took longer than the `timeout` with a `TimeoutError` in `error`
  * - `abort` -- a file was cancelled
  * - `progress` -- the percentage of the files that are loading
  * - `fileload` -- a file was loaded
  */
-export class Preload extends EventDispatcher<PreloadEvents> {
+export class Preload<
+    Audio = HTMLAudioElement,
+> extends EventDispatcher<PreloadEvents> {
     private _save_global: boolean;
-    private _data = new Map<string, any>();
+    private _timeout: number; // for the requests, '0' is no limit
+    private _decode_audio?: (data: ArrayBuffer) => PromiseLike<Audio> | Audio;
+    private _data = new Map<string, LoadedFile>();
     private _total_items = 0;
     private _loaded_items = 0;
     private _failed_ids: string[] = []; // list of the ids that failed to load
@@ -183,15 +365,80 @@ export class Preload extends EventDispatcher<PreloadEvents> {
      * @return The loaded file (`undefined` if there's none with that id).
      */
     static get<T = any>(id: string): T | undefined {
-        return DATA.get(id);
+        return DATA.get(id)?.data;
     }
 
-    constructor(args: PreloadArgs = {}) {
+    /**
+     * Like `getImage()`, for a file that was loaded with the `saveGlobal` option.
+     */
+    static getImage(id: string): HTMLImageElement | undefined {
+        return fileOfKind(DATA, id, "image");
+    }
+
+    /**
+     * Like `getAudio()`, for a file that was loaded with the `saveGlobal` option (the type is what the `decodeAudio` option gives, when it's used).
+     */
+    static getAudio<T = HTMLAudioElement>(id: string): T | undefined {
+        return fileOfKind(DATA, id, "audio");
+    }
+
+    /**
+     * Like `getText()`, for a file that was loaded with the `saveGlobal` option.
+     */
+    static getText(id: string): string | undefined {
+        return fileOfKind(DATA, id, "text");
+    }
+
+    /**
+     * Like `getJson()`, for a file that was loaded with the `saveGlobal` option.
+     */
+    static getJson<T = unknown>(id: string): T | undefined {
+        return fileOfKind(DATA, id, "json");
+    }
+
+    /**
+     * Like `requireImage()`, for a file that was loaded with the `saveGlobal` option.
+     */
+    static requireImage(id: string): HTMLImageElement {
+        return requireFile(DATA, id, "image");
+    }
+
+    /**
+     * Like `requireAudio()`, for a file that was loaded with the `saveGlobal` option (the type is what the `decodeAudio` option gives, when it's used).
+     */
+    static requireAudio<T = HTMLAudioElement>(id: string): T {
+        return requireFile(DATA, id, "audio");
+    }
+
+    /**
+     * Like `requireText()`, for a file that was loaded with the `saveGlobal` option.
+     */
+    static requireText(id: string): string {
+        return requireFile(DATA, id, "text");
+    }
+
+    /**
+     * Like `requireJson()`, for a file that was loaded with the `saveGlobal` option.
+     */
+    static requireJson<T = unknown>(id: string): T {
+        return requireFile(DATA, id, "json");
+    }
+
+    constructor(args: PreloadArgs<Audio> = {}) {
         super();
+
+        const { timeout, decodeAudio } = args;
 
         this._save_global = isBoolean(args.saveGlobal)
             ? args.saveGlobal
             : false;
+        // a whole number of milliseconds for the request (rounded up, so a fraction isn't '0'), which can't be longer than about 49.7 days (a longer one, like 'Infinity', is no limit)
+        this._timeout =
+            timeout !== undefined && timeout > 0 && timeout < 2 ** 32
+                ? Math.ceil(timeout)
+                : 0;
+        this._decode_audio =
+            typeof decodeAudio === "function" ? decodeAudio : undefined;
     }
 
     /**
@@ -218,10 +465,7 @@ export class Preload extends EventDispatcher<PreloadEvents> {
      * All the elements were dealt with. Dispatch the `complete` event with a list of the loaded ids, and another list with the ids that failed to load as well.
      */
     private _loading_complete() {
-        const data = {
-            failed_ids: this._failed_ids,
-            loaded_ids: this._loaded_ids,
-        };
+        const data = createResult(this._failed_ids, this._loaded_ids);
 
         // reset before dispatching (so the listeners can load more files), with new arrays since the listeners can hold on to the old ones
         this._failed_ids = [];
@@ -262,8 +506,8 @@ export class Preload extends EventDispatcher<PreloadEvents> {
      *
      * @param id The id to be used later on to get the element.
      * @param path Path to the file.
-     * @param options The `type` of the file (if not provided then it's determined from the file extension), and a `signal` to cancel it.
-     * @return Resolves once the file is done, with its id in `loaded_ids` or `failed_ids`. It rejects if the path isn't a valid url, or the type isn't one of the supported ones (then nothing is loaded), or with the signal's reason when it's aborted.
+     * @param options The `type` of the file (if not provided then it's determined from the file extension), a `signal` to cancel it, and `rejectOnError` to reject when it fails.
+     * @return Resolves once the file is done, with its id in `loadedIds` or `failedIds` (or rejects with a `PreloadError` when it failed, with the `rejectOnError` option). It rejects if the path isn't a valid url, or the type isn't one of the supported ones (then nothing is loaded), or with the signal's reason when it's aborted.
      */
     load(id: string, path: string, options: LoadFileOptions = {}) {
         return this.loadManifest([{ id, path, type: options.type }], options);
@@ -274,14 +518,14 @@ export class Preload extends EventDispatcher<PreloadEvents> {
      * With an empty manifest the `complete` event is still dispatched (right after this call, unless other files are loading, then it's dispatched with them).
      *
      * @param manifest The files to load.
-     * @param options A `signal` to cancel the files that are still loading.
-     * @return Resolves once all the files are done, with the ids that were loaded and the ones that failed. It rejects if a path isn't a valid url, or a type isn't one of the supported ones (then none of the files is loaded), or with the signal's reason when it's aborted.
+     * @param options A `signal` to cancel the files that are still loading, and `rejectOnError` to reject when a file that isn't `optional` fails.
+     * @return Resolves once all the files are done, with the ids that were loaded and the ones that failed (or rejects with a `PreloadError` when a file that isn't `optional` failed, with the `rejectOnError` option). It rejects if a path isn't a valid url, or a type isn't one of the supported ones (then none of the files is loaded), or with the signal's reason when it's aborted.
      */
     loadManifest(
         manifest: ManifestData,
         options: LoadOptions = {}
     ): Promise<PreloadResult> {
-        const { signal } = options;
+        const { signal, rejectOnError = false } = options;
 
         // a throw in here rejects the promise
         return new Promise((resolve, reject) => {
@@ -290,16 +534,38 @@ export class Preload extends EventDispatcher<PreloadEvents> {
                 return;
             }
 
-            const result: PreloadResult = { failed_ids: [], loaded_ids: [] };
+            const result = createResult();
             let remaining = manifest.length;
 
+            // the files that can't fail (with the 'rejectOnError' option)
+            const required = new Set(
+                rejectOnError
+                    ? manifest
+                          .filter((file) => file.optional !== true)
+                          .map((file) => file.id)
+                    : []
+            );
+
+            const settle = () => {
+                stopListening();
+
+                const failed = result.failedIds.filter((id) =>
+                    required.has(id)
+                );
+
+                if (failed.length > 0) {
+                    reject(new PreloadError(failed, result));
+                } else {
+                    resolve(result);
+                }
+            };
+
             const done = (id: string, loaded: boolean) => {
-                (loaded ? result.loaded_ids : result.failed_ids).push(id);
+                (loaded ? result.loadedIds : result.failedIds).push(id);
                 remaining--;
 
                 if (remaining === 0) {
-                    stopListening();
-                    resolve(result);
+                    settle();
                 }
             };
 
@@ -317,8 +583,7 @@ export class Preload extends EventDispatcher<PreloadEvents> {
             if (files.length === 0) {
                 // a microtask, so it comes after this call (like with the files), and with the files that started loading right after it (regression: it never came)
                 queueMicrotask(() => {
-                    stopListening();
-                    resolve(result);
+                    settle();
 
                     if (this._total_items === 0) {
                         this._loading_complete();
@@ -351,11 +616,15 @@ export class Preload extends EventDispatcher<PreloadEvents> {
             );
         }
 
+        const { kind, responseType, mimeType } = FileInfo[type];
+        const decodeAudio = kind === "audio" ? this._decode_audio : undefined;
         const request = new XMLHttpRequest();
 
         // throws when the path isn't a valid url
         request.open("get", path, true);
-        request.responseType = FileInfo[type].responseType;
+        // the data of the file as it is, for the audio that is decoded
+        request.responseType = decodeAudio ? "arraybuffer" : responseType;
+        request.timeout = this._timeout;
 
         // a file is done only once (a file that is cancelled while it's being decoded ignores the result)
         let done = false;
@@ -374,7 +643,7 @@ export class Preload extends EventDispatcher<PreloadEvents> {
 
         const succeed = (data: any) =>
             finish(true, () => {
-                this._store.set(id, data);
+                this._store.set(id, { kind, data });
                 this.dispatchEvent("fileload", { id, data });
             });
 
@@ -396,6 +665,14 @@ export class Preload extends EventDispatcher<PreloadEvents> {
         // add the request events
         request.addEventListener("error", (event) => {
             fail(event);
+        });
+        request.addEventListener("timeout", (event) => {
+            fail(
+                event,
+                new TimeoutError(
+                    `Preload: the file '${id}' took longer than ${this._timeout} milliseconds to load.`
+                )
+            );
         });
         request.addEventListener("abort", (event) => {
             abort(event);
@@ -423,7 +700,7 @@ export class Preload extends EventDispatcher<PreloadEvents> {
             const onError = (error: Error) => fail(event, error);
             const response = request.response;
 
-            switch (type) {
+            switch (kind) {
                 case "image":
                     loadImage(response, succeed, onError);
                     break;
@@ -432,24 +709,18 @@ export class Preload extends EventDispatcher<PreloadEvents> {
                     loadJson(response, succeed, onError);
                     break;
 
-                case "audio_mp3":
-                    loadAudio(
-                        new Blob([response], { type: "audio/mpeg" }),
-                        succeed,
-                        onError
-                    );
-                    break;
-
-                case "audio_ogg":
-                    loadAudio(
-                        new Blob([response], { type: "audio/ogg" }),
-                        succeed,
-                        onError
-                    );
-                    break;
-
                 case "audio":
-                    loadAudio(response, succeed, onError);
+                    if (decodeAudio) {
+                        decode(decodeAudio, response, succeed, onError);
+                    } else {
+                        loadAudio(
+                            mimeType
+                                ? new Blob([response], { type: mimeType })
+                                : response,
+                            succeed,
+                            onError
+                        );
+                    }
                     break;
 
                 default:
@@ -477,12 +748,84 @@ export class Preload extends EventDispatcher<PreloadEvents> {
     }
 
     /**
-     * Get a previously loaded file.
+     * Get a previously loaded file (of any type, see `getImage()`, `getAudio()`, `getText()`, and `getJson()` for the typed ones).
      *
      * @return The loaded file (`undefined` if there's none with that id).
      */
     get<T = any>(id: string): T | undefined {
-        return this._store.get(id);
+        return this._store.get(id)?.data;
+    }
+
+    /**
+     * Get a loaded image.
+     *
+     * @return The image (`undefined` if there's none with that id: it wasn't loaded, it failed, or the file isn't an image).
+     */
+    getImage(id: string): HTMLImageElement | undefined {
+        return fileOfKind(this._store, id, "image");
+    }
+
+    /**
+     * Get a loaded audio file: an `HTMLAudioElement`, or what the `decodeAudio` option gives (like an `AudioBuffer`).
+     *
+     * @return The audio (`undefined` if there's none with that id: it wasn't loaded, it failed, or the file isn't an audio file).
+     */
+    getAudio(id: string): Audio | undefined {
+        return fileOfKind(this._store, id, "audio");
+    }
+
+    /**
+     * Get a loaded text file.
+     *
+     * @return The text (`undefined` if there's none with that id: it wasn't loaded, it failed, or the file isn't a text file).
+     */
+    getText(id: string): string | undefined {
+        return fileOfKind(this._store, id, "text");
+    }
+
+    /**
+     * Get a loaded json file (the parsed value, which isn't checked against `T`).
+     *
+     * @return The value (`undefined` if there's none with that id: it wasn't loaded, it failed, or the file isn't a json file).
+     */
+    getJson<T = unknown>(id: string): T | undefined {
+        return fileOfKind(this._store, id, "json");
+    }
+
+    /**
+     * Get a loaded image that can't be missing (instead of `getImage()` with a `!`).
+     *
+     * @throws An error that names the id, when there's no image with it (once the files of a `loadManifest()` with `rejectOnError` are loaded, that's a wrong id).
+     */
+    requireImage(id: string): HTMLImageElement {
+        return requireFile(this._store, id, "image");
+    }
+
+    /**
+     * Get a loaded audio file that can't be missing (an `HTMLAudioElement`, or what the `decodeAudio` option gives).
+     *
+     * @throws An error that names the id, when there's no audio file with it.
+     */
+    requireAudio(id: string): Audio {
+        return requireFile(this._store, id, "audio");
+    }
+
+    /**
+     * Get a loaded text file that can't be missing.
+     *
+     * @throws An error that names the id, when there's no text file with it.
+     */
+    requireText(id: string): string {
+        return requireFile(this._store, id, "text");
+    }
+
+    /**
+     * Get a loaded json file that can't be missing (the parsed value, which isn't checked against `T`).
+     *
+     * @throws An error that names the id, when there's no json file with it.
+     */
+    requireJson<T = unknown>(id: string): T {
+        return requireFile(this._store, id, "json");
     }
 
     /**
@@ -493,18 +836,18 @@ export class Preload extends EventDispatcher<PreloadEvents> {
      */
     unload(id: string) {
         const store = this._store;
+        const file = store.get(id);
 
-        if (!store.has(id)) {
+        if (!file) {
             return false;
         }
 
-        const data = store.get(id);
-        const objectUrl = AUDIO_URLS.get(data);
+        const objectUrl = AUDIO_URLS.get(file.data);
 
         store.delete(id);
 
         if (objectUrl) {
-            AUDIO_URLS.delete(data);
+            AUDIO_URLS.delete(file.data);
             URL.revokeObjectURL(objectUrl);
         }
 
@@ -549,6 +892,31 @@ function loadAudio(
     audio.src = objectUrl;
 
     audio.load();
+}
+
+/**
+ * Decode an audio resource with the `decodeAudio` option.
+ */
+function decode<Audio>(
+    decodeAudio: (data: ArrayBuffer) => PromiseLike<Audio> | Audio,
+    data: ArrayBuffer,
+    onLoad: (audio: Audio) => void,
+    onError: (error: Error) => void
+) {
+    // a function that throws fails the file as well
+    new Promise<Audio>((resolve) => resolve(decodeAudio(data))).then(
+        onLoad,
+        (error: unknown) => {
+            // ('decodeAudioData()' rejects with a 'DOMException', which isn't an 'Error' everywhere, like in jsdom)
+            onError(
+                error instanceof Error || error instanceof DOMException
+                    ? error
+                    : new Error("The audio couldn't be decoded.", {
+                          cause: error,
+                      })
+            );
+        }
+    );
 }
 
 /**
