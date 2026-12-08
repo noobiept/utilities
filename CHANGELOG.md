@@ -7,6 +7,7 @@
 ## Added
 
 - `removeObject(key)` removes a key from the local storage, and returns `false` when the storage can't be used (like `saveObject`).
+- The `EasingName` type, the names of the `Easing` functions (`Easing[name]` is an `EasingFunction`).
 
 ## Fixed
 

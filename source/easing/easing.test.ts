@@ -1,5 +1,5 @@
-import { describe, test, expect } from "vitest";
-import { Easing, type EasingFunction } from "./easing.js";
+import { describe, test, expect, expectTypeOf } from "vitest";
+import { Easing, type EasingFunction, type EasingName } from "./easing.js";
 
 const all = Object.entries(Easing) as [string, EasingFunction][];
 
@@ -115,11 +115,22 @@ describe("Easing", () => {
         });
 
         // 'bounce' goes back down between the bounces, but stays between 0 and 1
-        ["bounceIn", "bounceOut", "bounceInOut"].forEach((name) => {
-            const values = samples.map(Easing[name as "bounceOut"]);
+        (["bounceIn", "bounceOut", "bounceInOut"] as const).forEach((name) => {
+            const values = samples.map(Easing[name]);
 
             expect(Math.min(...values)).toBeGreaterThanOrEqual(0);
             expect(Math.max(...values)).toBeLessThanOrEqual(1 + 1e-12);
         });
+    });
+
+    test("The functions are 'EasingFunction's, picked by their 'EasingName'.", () => {
+        const pick = (name: EasingName): EasingFunction => Easing[name];
+
+        expect(pick("quadOut")).toBe(Easing.quadOut);
+        expectTypeOf<EasingName>().toEqualTypeOf<keyof typeof Easing>();
+        expectTypeOf<"quadOut">().toExtend<EasingName>();
+
+        // @ts-expect-error not one of the names
+        pick("quadraticOut");
     });
 });

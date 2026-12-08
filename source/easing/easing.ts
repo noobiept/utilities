@@ -132,3 +132,10 @@ export const Easing = {
             ? (1 - bounceOut(1 - 2 * t)) / 2
             : (1 + bounceOut(2 * t - 1)) / 2,
 } satisfies Record<string, EasingFunction>;
+
+/**
+ * The name of one of the `Easing` functions (like `"quadOut"`), to pick one by its name (from a setting, for example):
+ *
+ *     const ease: EasingFunction = Easing[name];
+ */
+export type EasingName = keyof typeof Easing;
