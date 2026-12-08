@@ -40,6 +40,9 @@ const VISUALLY_HIDDEN =
 // sees the dialogs that are opened or closed (their 'open' attribute), also the library's `Dialog`, which is taken out of the page right after it's closed
 let dialogsObserver: MutationObserver | undefined;
 
+// the open dialogs in the order they were opened (the last one is on top), of the ones the observer saw
+const OPENED: HTMLDialogElement[] = [];
+
 /**
  * Announces a message to screen readers, without showing it: for a change that a sighted user sees, but isn't where the focus is (like "Saved", "3 results", or "Game over").
  *
@@ -170,6 +173,18 @@ function forgetRegions(changes: MutationRecord[]) {
         return;
     }
 
+    // the order they're opened in (a dialog that is closed, or opened again, leaves its place)
+    for (const dialog of dialogs) {
+        const index = OPENED.indexOf(dialog);
+
+        if (index >= 0) {
+            OPENED.splice(index, 1);
+        }
+        if (dialog.open) {
+            OPENED.push(dialog);
+        }
+    }
+
     // (no body yet in a script in the head, the map doesn't mind a `null`)
     for (const container of [
         ...dialogs,
@@ -201,7 +216,20 @@ function topModalDialog() {
         focused = focused.parentElement?.closest("dialog");
     }
 
+    // with the focus on the body (when the element that had it was removed, for example), the modal dialog that was opened last, which can come before the others in the page (regression: it went to the last one in the page, which can be inert under it)
     // (without the ':modal' selector, the ones without the focus can't be told apart from the non-modal ones)
+    for (let i = OPENED.length - 1; i >= 0; i--) {
+        const dialog = OPENED[i];
+
+        // (taken out of the page while it was open)
+        if (!dialog.isConnected) {
+            OPENED.splice(i, 1);
+        } else if (isModal(dialog)) {
+            return dialog;
+        }
+    }
+
+    // or else the last one in the page, for the dialogs that were opened before the first message (before the observer)
     const dialogs = document.querySelectorAll("dialog[open]");
 
     for (let i = dialogs.length - 1; i >= 0; i--) {

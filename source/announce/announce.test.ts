@@ -150,6 +150,43 @@ describe("announce", () => {
         ]);
     });
 
+    test("With the focus on the body, the modal dialog that was opened last is the one on top, even when it comes first in the page (regression: it went to the last one in the page, which is inert under it).", () => {
+        // (it sees the dialogs that are opened since the first message)
+        announce("Before");
+        vi.advanceTimersByTime(100);
+
+        const top = document.createElement("dialog");
+        const bottom = document.createElement("dialog");
+        const nonModal = document.createElement("dialog");
+        document.body.append(top, bottom, nonModal);
+
+        for (const dialog of [top, bottom]) {
+            // jsdom doesn't know the ':modal' selector
+            vi.spyOn(dialog, "matches").mockImplementation(
+                (selector: string) =>
+                    selector === ":modal" && dialog.hasAttribute("open")
+            );
+        }
+
+        bottom.setAttribute("open", "");
+        top.setAttribute("open", "");
+        // (and not a non-modal one that was opened after them)
+        nonModal.setAttribute("open", "");
+
+        announce("On top");
+        vi.advanceTimersByTime(100);
+        expect(regions(bottom)).toHaveLength(0);
+        expect(regions(nonModal)).toHaveLength(0);
+        expect(regions(top).map(messages)).toEqual([["On top"]]);
+
+        // once it's closed, the one under it
+        top.removeAttribute("open");
+
+        announce("Under it");
+        vi.advanceTimersByTime(100);
+        expect(regions(bottom).map(messages)).toEqual([["Under it"]]);
+    });
+
     describe("a dialog that is opened or closed", () => {
         /**
          * Closed the way the browser does it (its 'open' attribute is removed), and taken out of the page like the library's 'Dialog' does (or not).

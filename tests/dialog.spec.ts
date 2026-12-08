@@ -518,4 +518,35 @@ test.describe("Dialog", () => {
         ).toHaveText("Saved");
         await expect(page.locator(".dialog .announce")).toHaveCount(0);
     });
+
+    test("Should announce in the modal dialog that was opened last when the focus is on the body, even when it comes first in the page.", async ({
+        page,
+    }) => {
+        // (it sees the dialogs that are opened after its first message)
+        await page.locator("#Announce").click();
+        await expect(page.getByRole("log")).toHaveText("Message number 1.");
+
+        await withDialog(
+            page,
+            `new Dialog({ title: "Below", body: "" }).open();
+            const settings = document.createElement("dialog");
+            settings.setAttribute("aria-label", "Settings");
+            const button = document.createElement("button");
+            settings.append(button);
+            document.body.prepend(settings);
+            settings.showModal();
+            // the element with the focus is removed, so the focus goes to the body
+            button.remove();
+            window.focusOnBody = document.activeElement === document.body;
+            announce("Saved");`
+        );
+
+        expect(await page.evaluate(() => (window as any).focusOnBody)).toBe(
+            true
+        );
+        await expect(
+            page.getByRole("dialog", { name: "Settings" }).getByRole("log")
+        ).toHaveText("Saved");
+        await expect(page.locator(".dialog .announce")).toHaveCount(0);
+    });
 });
