@@ -8,11 +8,13 @@
 
 - `removeObject(key)` removes a key from the local storage, and returns `false` when the storage can't be used (like `saveObject`).
 - The `EasingName` type, the names of the `Easing` functions (`Easing[name]` is an `EasingFunction`).
+- The `partialDaytime` and `shortString` formats of `timeToString` (and the `Timer`), the camelCase names of `partial_daytime` and `short_string` (which are deprecated, see below).
 
 ## Deprecated
 
 They still work, and are removed in v10.
 
+- The `partial_daytime` and `short_string` formats of `timeToString` and the `Timer`, use `partialDaytime` and `shortString`.
 - A string as the third argument of `withTimeout`, give the message in the options instead (`withTimeout(task, ms, { message })`), like the options of the other async functions.
 
 ## Fixed

@@ -104,9 +104,15 @@ window.onload = function () {
                 });
                 break;
 
-            case "partial_daytime":
+            case "shortString":
                 timer.setUpdateFormat({
-                    format: "partial_daytime",
+                    format: "shortString",
+                });
+                break;
+
+            case "partialDaytime":
+                timer.setUpdateFormat({
+                    format: "partialDaytime",
                 });
                 break;
 

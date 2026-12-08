@@ -23,11 +23,21 @@ export type InternationalizationConfig = {
 export interface TimeToStringArgs {
     time: number;
     units?: number;
-    format?: "daytime" | "partial_daytime" | "string" | "short_string";
-    /** The names of the units, for the `string` and `short_string` formats (in English by default). Not used with a `locale`. */
+    /**
+     * How the time is written (`"string"` by default), see `timeToString`.
+     * `"partial_daytime"` and `"short_string"` are the old names of `"partialDaytime"` and `"shortString"` (deprecated, they're no longer accepted in v10).
+     */
+    format?:
+        | "daytime"
+        | "partialDaytime"
+        | "string"
+        | "shortString"
+        | "partial_daytime"
+        | "short_string";
+    /** The names of the units, for the `string` and `shortString` formats (in English by default). Not used with a `locale`. */
     internationalization?: InternationalizationConfig;
     /**
-     * Writes the `string` and `short_string` formats in this language (like `"pt"`, `"de-CH"`, or a list of them in order of preference), with the plural forms and the number format of the language: `"1 hora e 30,5 segundos"`, or `"1 h 30,5 s"`.
+     * Writes the `string` and `shortString` formats in this language (like `"pt"`, `"de-CH"`, or a list of them in order of preference), with the plural forms and the number format of the language: `"1 hora e 30,5 segundos"`, or `"1 h 30,5 s"`.
      * It's the same text as `Intl.DurationFormat` (with the `long` and `narrow` styles), but works in older browsers as well.
      */
     locale?: Intl.LocalesArgument;
@@ -61,25 +71,27 @@ const defaultInternationalization: InternationalizationConfig = {
  * - daytime:
  *     `dd hh:mm:ss` or `hh:mm:ss` (where d=day, h=hour, m=minute, s=second)
  *
- * - partial_daytime:
+ * - partialDaytime:
  *      `ss`, `mm:ss`, `hh:mm:ss` or "dd hh:mm:ss", depending on the time value.
  *
  * - string:
  *     `(d) days (h) hours (m) minutes (s) seconds`
  *
- * - short_string:
+ * - shortString:
  *    `(d)d (h)h (m)m (s)s`
  *
- * The number of `units` can limit the number of units shown in the string/short_string formats (days/hours, or hours/minutes or minutes/seconds, and not days/hours/minutes for example (for a `units` with value 2)).
+ * (`partial_daytime` and `short_string` are the old names of `partialDaytime` and `shortString`, deprecated.)
  *
- * The `string` and `short_string` formats can be written in another language with `locale` (like `"pt"`), which uses the browser's translations (`Intl`), or with your own names of the units (`internationalization`).
+ * The number of `units` can limit the number of units shown in the string/shortString formats (days/hours, or hours/minutes or minutes/seconds, and not days/hours/minutes for example (for a `units` with value 2)).
+ *
+ * The `string` and `shortString` formats can be written in another language with `locale` (like `"pt"`), which uses the browser's translations (`Intl`), or with your own names of the units (`internationalization`).
  *
  * A negative time is shown with a minus sign (for example `-00:01:30`, or `-1 minute 30 seconds`).
  *
  * Throws a `RangeError` for an unknown `format`.
  *
  * Defaults:
- *     units: undefined (shows all non-zero if format is type `string` or `short_string`)
+ *     units: undefined (shows all non-zero if format is type `string` or `shortString`)
  *     format: string
  */
 export function timeToString(args: TimeToStringArgs) {
@@ -155,6 +167,7 @@ export function timeToString(args: TimeToStringArgs) {
     const sign = time < 0 && !isZero ? "-" : "";
 
     switch (format) {
+        case "shortString":
         case "short_string":
             return (
                 sign +
@@ -166,6 +179,7 @@ export function timeToString(args: TimeToStringArgs) {
         case "daytime":
             return sign + formatDaytime(separated);
 
+        case "partialDaytime":
         case "partial_daytime":
             return sign + formatPartialDaytime(separated);
 
@@ -307,7 +321,7 @@ function formatShortString(
 }
 
 /**
- * The `string`/`short_string` formats in the language of `locale`, with `Intl` (each unit with the plural form and the number format of the language, and the list of them joined like in the language).
+ * The `string`/`shortString` formats in the language of `locale`, with `Intl` (each unit with the plural form and the number format of the language, and the list of them joined like in the language).
  * It's what `Intl.DurationFormat` does, which is too recent for some of the browsers that the library supports.
  */
 function formatLocale(

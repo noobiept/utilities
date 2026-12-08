@@ -8,7 +8,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 describe("timeToString", () => {
-    test("The 'string', 'short_string, 'daytime' and 'partial_daytime' formats.", () => {
+    test("The 'string', 'shortString', 'daytime' and 'partialDaytime' formats.", () => {
         const values = [
             {
                 time: 0,
@@ -122,7 +122,7 @@ describe("timeToString", () => {
             const stringResult = timeToString({ time: value.time });
             const shortStringResult = timeToString({
                 time: value.time,
-                format: "short_string",
+                format: "shortString",
             });
             const daytimeResult = timeToString({
                 time: value.time,
@@ -130,7 +130,7 @@ describe("timeToString", () => {
             });
             const partialDaytimeResult = timeToString({
                 time: value.time,
-                format: "partial_daytime",
+                format: "partialDaytime",
             });
 
             expect(stringResult).toBe(value.string);
@@ -161,9 +161,9 @@ describe("timeToString", () => {
         const time = -(MINUTE + 30 * SECOND);
 
         expect(timeToString({ time })).toBe("-1 minute 30 seconds");
-        expect(timeToString({ time, format: "short_string" })).toBe("-1m 30s");
+        expect(timeToString({ time, format: "shortString" })).toBe("-1m 30s");
         expect(timeToString({ time, format: "daytime" })).toBe("-00:01:30");
-        expect(timeToString({ time, format: "partial_daytime" })).toBe("-1:30");
+        expect(timeToString({ time, format: "partialDaytime" })).toBe("-1:30");
         expect(timeToString({ time: -1500, format: "daytime" })).toBe(
             "-00:00:01.5"
         );
@@ -180,11 +180,11 @@ describe("timeToString", () => {
         expect(timeToString({ time: 1500, format: "daytime" })).toBe(
             "00:00:01.5"
         );
-        expect(timeToString({ time: 1500, format: "partial_daytime" })).toBe(
+        expect(timeToString({ time: 1500, format: "partialDaytime" })).toBe(
             "1.5"
         );
         expect(
-            timeToString({ time: MINUTE + 1500, format: "partial_daytime" })
+            timeToString({ time: MINUTE + 1500, format: "partialDaytime" })
         ).toBe("1:01.5");
         expect(timeToString({ time: 1500 })).toBe("1.5 seconds");
     });
@@ -244,7 +244,7 @@ describe("timeToString", () => {
             });
             const shortStringResult = timeToString({
                 time: value.time,
-                format: "short_string",
+                format: "shortString",
                 units: value.units,
             });
 
@@ -309,7 +309,7 @@ describe("timeToString", () => {
         expect(
             timeToString({
                 time: DAY + HOUR + MINUTE + SECOND,
-                format: "short_string",
+                format: "shortString",
                 internationalization,
             })
         ).toBe("1T 1S 1M 1S");
@@ -317,10 +317,24 @@ describe("timeToString", () => {
         expect(
             timeToString({
                 time: 0,
-                format: "short_string",
+                format: "shortString",
                 internationalization,
             })
         ).toBe("0S");
+    });
+
+    test("The old names of the formats ('partial_daytime' and 'short_string') still work the same (deprecated).", () => {
+        const time = DAY + MINUTE + 1500;
+
+        expect(timeToString({ time, format: "partial_daytime" })).toBe(
+            timeToString({ time, format: "partialDaytime" })
+        );
+        expect(timeToString({ time, format: "short_string" })).toBe(
+            timeToString({ time, format: "shortString" })
+        );
+        expect(
+            timeToString({ time, format: "short_string", locale: "pt" })
+        ).toBe(timeToString({ time, format: "shortString", locale: "pt" }));
     });
 
     test("An unknown format throws a RangeError (regression: it returned undefined).", () => {
@@ -329,7 +343,7 @@ describe("timeToString", () => {
         ).toThrow(RangeError);
     });
 
-    test("Writes the 'string' and 'short_string' formats in the language of 'locale'.", () => {
+    test("Writes the 'string' and 'shortString' formats in the language of 'locale'.", () => {
         const time = DAY + 2 * HOUR + MINUTE + 5 * SECOND;
 
         expect(timeToString({ time, locale: "en" })).toBe(
@@ -410,7 +424,7 @@ describe("timeToString", () => {
                     )
                 );
                 expect(
-                    timeToString({ time, locale, format: "short_string" })
+                    timeToString({ time, locale, format: "shortString" })
                 ).toBe(
                     new DurationFormat!(locale, { style: "narrow" }).format(
                         duration
@@ -424,12 +438,10 @@ describe("timeToString", () => {
 describe("properties", () => {
     const formats = fc.constantFrom(
         "daytime",
-        "partial_daytime",
+        "partialDaytime",
         "string",
-        "short_string"
-    ) as fc.Arbitrary<
-        "daytime" | "partial_daytime" | "string" | "short_string"
-    >;
+        "shortString"
+    ) as fc.Arbitrary<"daytime" | "partialDaytime" | "string" | "shortString">;
 
     test("The 'daytime' format is read back as the same time.", () => {
         fc.assert(
@@ -469,7 +481,7 @@ describe("properties", () => {
                         timeToString({ time: -time, format, units, locale })
                     ).toBe(`-${text}`);
 
-                    if (format === "string" || format === "short_string") {
+                    if (format === "string" || format === "shortString") {
                         const shown = text.match(/\d+([.,]\d+)?/g)!.length;
 
                         expect(shown).toBeLessThanOrEqual(
