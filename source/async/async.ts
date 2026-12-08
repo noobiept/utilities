@@ -58,9 +58,22 @@ export interface WithTimeoutOptions {
  * so what it does can be canceled as well (a `fetch()` request, for example):
  *
  *     const response = await withTimeout((signal) => fetch(url, { signal }), 5000);
- *
- * The third argument can also be just the `TimeoutError` message.
  */
+export function withTimeout<T>(
+    task: PromiseLike<T> | ((signal: AbortSignal) => PromiseLike<T> | T),
+    ms: number,
+    options?: WithTimeoutOptions
+): Promise<T>;
+/**
+ * The third argument can also be just the `TimeoutError` message.
+ *
+ * @deprecated Give the message in the options instead (`withTimeout(task, ms, { message })`), like the options of the other async functions. A string is no longer accepted in v10.
+ */
+export function withTimeout<T>(
+    task: PromiseLike<T> | ((signal: AbortSignal) => PromiseLike<T> | T),
+    ms: number,
+    options: string | WithTimeoutOptions
+): Promise<T>;
 export function withTimeout<T>(
     task: PromiseLike<T> | ((signal: AbortSignal) => PromiseLike<T> | T),
     ms: number,

@@ -9,6 +9,12 @@
 - `removeObject(key)` removes a key from the local storage, and returns `false` when the storage can't be used (like `saveObject`).
 - The `EasingName` type, the names of the `Easing` functions (`Easing[name]` is an `EasingFunction`).
 
+## Deprecated
+
+They still work, and are removed in v10.
+
+- A string as the third argument of `withTimeout`, give the message in the options instead (`withTimeout(task, ms, { message })`), like the options of the other async functions.
+
 ## Fixed
 
 - `lerp` (and `mapRange`, which uses it) is exact when `start` and `end` are the same (`lerp(123.4, 123.4, 0.2)` was `123.40000000000002`), never steps backwards as `t` grows (it went from `2.08` back to `2.0799999999999996`), and stays between `start` and `end` (`lerp(100, 100.00000000000001, 0.021)` was `99.99999999999999`). It's still exact at the ends. It's the algorithm of C++'s `std::lerp`.

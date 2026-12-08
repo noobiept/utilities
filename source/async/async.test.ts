@@ -1,4 +1,12 @@
-import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
+import {
+    describe,
+    test,
+    expect,
+    expectTypeOf,
+    vi,
+    beforeEach,
+    afterEach,
+} from "vitest";
 import {
     sleep,
     withTimeout,
@@ -10,6 +18,7 @@ import {
     mapConcurrent,
     memoizeAsync,
     TimeoutError,
+    type WithTimeoutOptions,
 } from "./async.js";
 
 beforeEach(() => {
@@ -618,7 +627,7 @@ describe("cancellation (AbortSignal)", () => {
             await expect(promise).rejects.toThrow("failed");
         });
 
-        test("the timeout message can be given as an option, or as a string.", async () => {
+        test("the timeout message can be given as an option, or as a string (deprecated).", async () => {
             const options = withTimeout(hang(), 10, { message: "options" });
             const string = withTimeout(hang(), 10, "string");
             const rejections = [
@@ -628,6 +637,14 @@ describe("cancellation (AbortSignal)", () => {
 
             await vi.advanceTimersByTimeAsync(10);
             await Promise.all(rejections);
+        });
+
+        test("a variable that can be either a string or the options still compiles (with the deprecated overload).", async () => {
+            const options = "message" as string | WithTimeoutOptions;
+            const promise = withTimeout(Promise.resolve(1), 10, options);
+
+            expectTypeOf(promise).toEqualTypeOf<Promise<number>>();
+            await expect(promise).resolves.toBe(1);
         });
     });
 
