@@ -2,6 +2,12 @@
 
 ❗ = breaking change
 
+# Unreleased
+
+## Fixed
+
+- `lerp` (and `mapRange`, which uses it) is exact when `start` and `end` are the same (`lerp(123.4, 123.4, 0.2)` was `123.40000000000002`), never steps backwards as `t` grows (it went from `2.08` back to `2.0799999999999996`), and stays between `start` and `end` (`lerp(100, 100.00000000000001, 0.021)` was `99.99999999999999`). It's still exact at the ends. It's the algorithm of C++'s `std::lerp`.
+
 # v9.0.0 - 07/12/2026
 
 ## Added

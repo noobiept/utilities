@@ -310,10 +310,85 @@ describe("lerp", () => {
         expect(lerp(0, 10, -0.5)).toBe(-5);
     });
 
-    test("Is exactly the 'start' and the 'end' at 0 and 1 (where 'start + (end - start) * t' misses the 'end' when the difference gets rounded).", () => {
+    test("Is exactly the 'start' and the 'end' at 0 and 1, on the same side of 0 and on both sides (where 'start + (end - start) * t' misses the 'end' when the difference gets rounded, like '45.599999999999994').", () => {
+        expect(lerp(12.3, 45.6, 1)).toBe(45.6);
+        expect(lerp(12.3, 45.6, 0)).toBe(12.3);
+        expect(lerp(-3.3, 7.9, 1)).toBe(7.9);
+        expect(lerp(-3.3, 7.9, 0)).toBe(-3.3);
         expect(lerp(-1e16, 1, 1)).toBe(1);
         expect(lerp(-1e16, 1, 0)).toBe(-1e16);
         expect(lerp(0.1, 0.7, 1)).toBe(0.7);
+        expect(lerp(-45.6, -12.3, 1)).toBe(-12.3);
+    });
+
+    test("A value that doesn't change stays exactly the same (regression: 'lerp(123.4, 123.4, 0.2)' was '123.40000000000002').", () => {
+        expect(lerp(123.4, 123.4, 0.2)).toBe(123.4);
+        expect(lerp(-12.3, -12.3, 0.3)).toBe(-12.3);
+        expect(lerp(0, 0, 0.5)).toBe(0);
+    });
+
+    test("Never steps backwards as 't' grows (regression: it went from '2.08' back to '2.0799999999999996').", () => {
+        // from the double right before 0.9
+        expect(lerp(0.1, 2.3, 0.9)).toBeGreaterThanOrEqual(
+            lerp(0.1, 2.3, 0.8999999999999999)
+        );
+
+        // 't' values right next to each other, where the rounding shows (also from 1 to the double right after it)
+        const steps = [
+            ...[0.1, 0.3, 0.5, 0.7, 0.9, 1].map((t) => [t - 2 ** -53, t]),
+            [1, 1 + 2 ** -52],
+        ];
+        // (with some where 'end - start' is rounded, like '45.6 - 12.3')
+        const pairs = [
+            [0.1, 2.3],
+            [0.2, 0.1],
+            [12.3, 45.6],
+            [-3.3, 7.9],
+            [45.6, -12.3],
+            [100, 100.00000000000001],
+            [0.1, 1000000.3],
+            [-1000000.3, -0.1],
+            [1000000.3, 0.1],
+        ];
+
+        for (const [start, end] of pairs) {
+            for (const [tBefore, t] of steps) {
+                const before = lerp(start, end, tBefore);
+                const after = lerp(start, end, t);
+
+                if (end > start) {
+                    expect(after).toBeGreaterThanOrEqual(before);
+                } else {
+                    expect(after).toBeLessThanOrEqual(before);
+                }
+            }
+        }
+    });
+
+    test("Stays between the 'start' and the 'end' (regression: 'lerp(100, 100.00000000000001, 0.021)' was '99.99999999999999').", () => {
+        expect(lerp(100, 100.00000000000001, 0.021)).toBeGreaterThanOrEqual(
+            100
+        );
+        expect(lerp(0.3, 0.1 + 0.2, 0.026)).toBeGreaterThanOrEqual(0.3);
+        expect(lerp(100.00000000000001, 100, 0.059)).toBeLessThanOrEqual(
+            100.00000000000001
+        );
+        expect(lerp(-100, -100.00000000000001, 0.021)).toBeLessThanOrEqual(
+            -100
+        );
+    });
+
+    test("A NaN argument gives NaN (also at the ends).", () => {
+        for (const t of [0, 0.5, 1, NaN]) {
+            expect(lerp(NaN, 5, t)).toBeNaN();
+            expect(lerp(5, NaN, t)).toBeNaN();
+            expect(lerp(-5, NaN, t)).toBeNaN();
+            expect(lerp(NaN, NaN, t)).toBeNaN();
+        }
+
+        expect(lerp(1, 2, NaN)).toBeNaN();
+        expect(lerp(2, 1, NaN)).toBeNaN();
+        expect(lerp(-1, 2, NaN)).toBeNaN();
     });
 });
 
@@ -348,6 +423,10 @@ describe("mapRange", () => {
 
     test("Is the start of the other range when the first one is empty.", () => {
         expect(mapRange(3, 2, 2, 10, 20)).toBe(10);
+    });
+
+    test("Maps to exactly the value of the other range when it doesn't change (regression: like 'lerp', it moved by a rounding error).", () => {
+        expect(mapRange(2, 0, 10, 123.4, 123.4)).toBe(123.4);
     });
 });
 
@@ -498,6 +577,60 @@ describe("properties", () => {
                     ).toBeCloseTo(t, 6);
                 }
             )
+        );
+    });
+
+    test("'lerp' never steps backwards as 't' grows, and stays between 'start' and 'end' from 0 to 1.", () => {
+        // with 't' values right next to each other as well, where the rounding shows
+        const ts = fc
+            .array(fc.double({ min: -1, max: 2, noNaN: true }), {
+                minLength: 1,
+            })
+            .map((values) =>
+                values
+                    .flatMap((t) => [t - 2 ** -53, t, t + 2 ** -53])
+                    .sort((a, b) => a - b)
+            );
+
+        fc.assert(
+            fc.property(finite, finite, ts, (start, end, sorted) => {
+                const values = sorted.map((t) => lerp(start, end, t));
+
+                values.forEach((value, index) => {
+                    const t = sorted[index];
+                    const previous = values[index - 1];
+
+                    // (compared, since two values past the largest number are both 'Infinity')
+                    if (index > 0 && end > start) {
+                        expect(value >= previous).toBe(true);
+                    }
+                    if (index > 0 && end < start) {
+                        expect(value <= previous).toBe(true);
+                    }
+                    if (t >= 0 && t <= 1) {
+                        expect(value).toBeGreaterThanOrEqual(
+                            Math.min(start, end)
+                        );
+                        expect(value).toBeLessThanOrEqual(Math.max(start, end));
+                    }
+                });
+            })
+        );
+    });
+
+    test("'lerp' keeps a value that doesn't change exactly the same, and gives NaN for a NaN argument.", () => {
+        fc.assert(
+            fc.property(finite, finite, (value, t) => {
+                expect(lerp(value, value, t) === value).toBe(true);
+            })
+        );
+
+        fc.assert(
+            fc.property(finite, finite, finite, (start, end, t) => {
+                expect(lerp(NaN, end, t)).toBeNaN();
+                expect(lerp(start, NaN, t)).toBeNaN();
+                expect(lerp(start, end, NaN)).toBeNaN();
+            })
         );
     });
 

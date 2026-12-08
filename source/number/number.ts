@@ -154,10 +154,31 @@ export function clamp(value: number, min: number, max: number) {
  * A `t` outside of the 0 to 1 range goes past them, use `clamp` to keep it within.
  *
  * With an easing function, the value moves at a changing speed: `lerp(start, end, Easing.quadOut(t))`.
+ *
+ * It has no rounding errors where they would show (it's the algorithm of C++'s `std::lerp`):
+ *
+ * - it's exactly `start` at `0`, and `end` at `1`
+ * - a value that doesn't change stays exactly the same (`lerp(123.4, 123.4, t)` is `123.4`)
+ * - it never steps backwards as `t` grows
+ * - from `0` to `1`, it stays between `start` and `end`
+ *
+ * With a `NaN` argument, it's `NaN`.
  */
 export function lerp(start: number, end: number, t: number) {
-    // exactly 'start' and 'end' at 0 and 1 ('start + (end - start) * t' can miss the 'end', when the difference between them gets rounded)
-    return (1 - t) * start + t * end;
+    // 'start' and 'end' on each side of 0 (or at it): each product only moves one way as 't' grows, and one of them is 0 at the ends
+    if ((start <= 0 && end >= 0) || (start >= 0 && end <= 0)) {
+        return t * end + (1 - t) * start;
+    }
+
+    // exactly the 'end' (a NaN 'start' stays NaN, like at any other 't')
+    if (t === 1) {
+        return Number.isNaN(start) ? start : end;
+    }
+
+    // exactly the 'start' when they're the same, and at 0 ('(1 - t) * start + t * end' isn't, regression: 'lerp(123.4, 123.4, 0.2)' was '123.40000000000002')
+    // it can't pass the 'end' before 1 (or stay short of it past 1), which would step backwards at 1: 'end - start' is rounded by at most half a step, and any 't' other than 1 moves the product further than that
+    // (C++'s 'std::lerp' still clamps it to the 'end', for the rounding modes that JavaScript doesn't have, like rounding up)
+    return start + t * (end - start);
 }
 
 /**
