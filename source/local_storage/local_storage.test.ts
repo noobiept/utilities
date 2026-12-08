@@ -1,5 +1,5 @@
 import { describe, test, expect, expectTypeOf, afterEach, vi } from "vitest";
-import { getObject, saveObject } from "./local_storage.js";
+import { getObject, removeObject, saveObject } from "./local_storage.js";
 
 describe("Local Storage", () => {
     afterEach(() => {
@@ -80,6 +80,26 @@ describe("Local Storage", () => {
             expect(localStorage.getItem("key")).toBeNull();
             expect(getObject("key", "fallback")).toBe("fallback");
         }
+    });
+
+    test("'removeObject' removes a saved value, so getting it returns the fallback.", () => {
+        saveObject("key", { level: 1 });
+        saveObject("other", 2);
+
+        expect(removeObject("key")).toBe(true);
+        expect(getObject("key", "fallback")).toBe("fallback");
+        expect(getObject("other")).toBe(2);
+
+        // there's nothing to remove anymore, which isn't a failure
+        expect(removeObject("key")).toBe(true);
+    });
+
+    test("'removeObject' returns false when the storage can't be used (the browser blocks it).", () => {
+        vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+            throw new DOMException("The storage is blocked.", "SecurityError");
+        });
+
+        expect(removeObject("key")).toBe(false);
     });
 
     test("A value that can't be converted to json still throws (it's not a storage problem).", () => {

@@ -28,7 +28,7 @@ It's compiled to ES2022, and works in the browsers from 2022 on (Chrome/Edge 98,
 | **Accessibility**       | `announce`                                                                                                                                        |
 | **Dialog**              | `Dialog`                                                                                                                                          |
 | **Preload**             | `Preload`                                                                                                                                         |
-| **Storage**             | `saveObject` · `getObject`                                                                                                                        |
+| **Storage**             | `saveObject` · `getObject` · `removeObject`                                                                                                       |
 | **Events**              | `EventDispatcher`                                                                                                                                 |
 | **Easing**              | `Easing`                                                                                                                                          |
 
