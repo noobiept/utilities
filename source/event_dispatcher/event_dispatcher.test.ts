@@ -1,5 +1,11 @@
-import { describe, test, expect, expectTypeOf, vi } from "vitest";
+import { describe, test, expect, expectTypeOf, vi, afterEach } from "vitest";
 import { EventDispatcher } from "./event_dispatcher.js";
+
+// also when a test fails before its end (which left 'queueMicrotask' doing nothing, and 'reportError' undefined, for the rest of the file)
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
 
 describe("EventDispatcher", () => {
     test("Basic functionality.", () => {
@@ -166,8 +172,6 @@ describe("EventDispatcher", () => {
         expect(() => dispatcher.dispatchEvent("test")).not.toThrow();
         expect(second).toHaveBeenCalledTimes(1);
         expect(reportError).toHaveBeenCalledWith(error);
-
-        reportError.mockRestore();
     });
 
     test("Without 'reportError' (in Node), the error is thrown from a microtask.", () => {
@@ -185,9 +189,6 @@ describe("EventDispatcher", () => {
 
         const task = queueMicrotask.mock.calls[0][0];
         expect(task).toThrow(error);
-
-        vi.unstubAllGlobals();
-        queueMicrotask.mockRestore();
     });
 
     test("The data is typed from the event map.", () => {

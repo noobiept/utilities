@@ -36,6 +36,7 @@ They still work, and are removed in v10.
 ## Development
 
 - The e2e tests check `Preload`'s `decodeAudio` (with Web Audio), `timeout`, and `rejectOnError` in the browsers, and the preload playground plays the sounds with Web Audio as well.
+- The `EventDispatcher` tests restore what they mock after each test, also when one fails before its end (that left `queueMicrotask` doing nothing, and `reportError` undefined, for the rest of the file).
 
 # v9.0.0 - 07/12/2026
 
