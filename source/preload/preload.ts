@@ -510,7 +510,14 @@ export class Preload<
      * @return Resolves once the file is done, with its id in `loadedIds` or `failedIds` (or rejects with a `PreloadError` when it failed, with the `rejectOnError` option). It rejects if the path isn't a valid url, or the type isn't one of the supported ones (then nothing is loaded), or with the signal's reason when it's aborted.
      */
     load(id: string, path: string, options: LoadFileOptions = {}) {
-        return this.loadManifest([{ id, path, type: options.type }], options);
+        // a string is the type, like in v8 (from JavaScript, regression: it was ignored, so the type came from the extension instead)
+        const fileOptions: LoadFileOptions =
+            typeof options === "string" ? { type: options } : options;
+
+        return this.loadManifest(
+            [{ id, path, type: fileOptions.type }],
+            fileOptions
+        );
     }
 
     /**

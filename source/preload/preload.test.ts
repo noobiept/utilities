@@ -463,6 +463,28 @@ describe("Preload", () => {
         expect(preload.get("text")).toBe("some text");
     });
 
+    test("A string as the third argument of 'load()' is the type, like in v8 (regression: from JavaScript, it was ignored, so a file without the extension of its type was loaded as text).", async () => {
+        const requests = mockControlledXHR();
+        const preload = new Preload();
+
+        preload.load("config", "data/config", "json" as any);
+        preload.load("sound", "sounds/effect", "audioMp3" as any);
+
+        expect(requests.map((request) => request.responseType)).toEqual([
+            "text",
+            "arraybuffer",
+        ]);
+
+        requests[0].response = '{ "level": 2 }';
+        requests[0].trigger("load");
+        expect(preload.getJson("config")).toEqual({ level: 2 });
+
+        // and an unknown one rejects, like in the options
+        await expect(
+            preload.load("video", "video.mp4", "video" as any)
+        ).rejects.toThrow(TypeError);
+    });
+
     test("Non-200 successful statuses are accepted.", () => {
         expect.assertions(2);
 
