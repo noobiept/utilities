@@ -26,6 +26,7 @@ They still work, and are removed in v10.
 ## Fixed
 
 - `lerp` (and `mapRange`, which uses it) is exact when `start` and `end` are the same (`lerp(123.4, 123.4, 0.2)` was `123.40000000000002`), never steps backwards as `t` grows (it went from `2.08` back to `2.0799999999999996`), and stays between `start` and `end` (`lerp(100, 100.00000000000001, 0.021)` was `99.99999999999999`). It's still exact at the ends. It's the algorithm of C++'s `std::lerp`.
+- `mapConcurrent` rejects (instead of throwing from the call) when the items aren't iterable, or their iterator throws, like with its other errors.
 
 ## Documentation
 

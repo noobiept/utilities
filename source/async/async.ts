@@ -315,7 +315,6 @@ export function mapConcurrent<T, R>(
 ): Promise<R[]> {
     const { signal } = options;
     const concurrency = Math.floor(options.concurrency);
-    const list = Array.from(items);
 
     return new Promise<R[]>((resolve, reject) => {
         // written this way so 'NaN' fails the check as well
@@ -329,6 +328,9 @@ export function mapConcurrent<T, R>(
             reject(signal.reason);
             return;
         }
+
+        // in here, where a throw rejects the promise: when the items aren't iterable, or their iterator throws (regression: the call itself threw)
+        const list = Array.from(items);
 
         const results = new Array<R>(list.length);
         // for the calls, it aborts when one of them fails or the caller's signal aborts

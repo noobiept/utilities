@@ -945,6 +945,31 @@ describe("mapConcurrent", () => {
         expect(fn).not.toHaveBeenCalled();
     });
 
+    test("Rejects (instead of throwing) when the items aren't iterable, or their iterator throws (regression: the call itself threw).", async () => {
+        const fn = vi.fn();
+        const error = new Error("iterator");
+        const broken: Iterable<number> = {
+            [Symbol.iterator]: () => ({
+                next: () => {
+                    throw error;
+                },
+            }),
+        };
+
+        let notIterable: Promise<unknown[]> | undefined;
+        expect(() => {
+            notIterable = mapConcurrent(undefined as any, fn, {
+                concurrency: 2,
+            });
+        }).not.toThrow();
+        await expect(notIterable).rejects.toThrow(TypeError);
+
+        await expect(
+            mapConcurrent(broken, fn, { concurrency: 2 })
+        ).rejects.toBe(error);
+        expect(fn).not.toHaveBeenCalled();
+    });
+
     test("Rejects with the error of a call that fails right away, doesn't start the items that are left, and aborts the signal of the running ones.", async () => {
         const error = new Error("fails");
         const signals: AbortSignal[] = [];
